@@ -1,0 +1,27 @@
+.git
+.gitignore
+# keep build/test_env.tar.gz — required by Dockerfile
+build/*
+!build/test_env.tar.gz
+__pycache__
+*.py[cod]
+*.egg-info
+.venv
+venv
+.idea
+.vscode
+experiments
+output
+outputs
+runs
+*.log
+error*.log
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+lmdb
+weights
+data
+.ipynb_checkpoints
+.DS_Store

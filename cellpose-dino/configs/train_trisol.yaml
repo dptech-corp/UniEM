@@ -1,0 +1,73 @@
+# Trisol remote training config.
+output_dir: /trisol/output
+
+preprocess:
+  image_size: 1024
+  mode: train
+  normalize: true
+  rgb_to_gray: false
+  pad_value: 0.0
+
+dataset:
+  train_lmdb_paths:
+    # LMDB data.mdb and lock.mdb are mounted directly in ds-0.
+    - /trisol/input/datasets/ds-0
+  renormalize: true
+
+model:
+  # Supported: vits, vitb, vitl, vith
+  variant: vitb
+  # This directory must be loadable by transformers.AutoModel.from_pretrained.
+  pretrained_path: /trisol/input/model/
+  image_size: 1024
+  patch_size: 16
+  rdrop: 0.4
+  freeze_backbone: false
+  backbone_kwargs:
+    local_files_only: true
+
+loss:
+  flow_loss_type: MSELoss
+  flow_loss_weight: 0.5
+  flow_mask_on_empty: true
+  prob_loss_type: BCEWithLogitsLoss
+  prob_loss_weight: 1.0
+
+solver:
+  optimizer: adamw
+  max_iter: 180000
+  base_lr: 1.0e-4
+  base_lr_end: 1.0e-6
+  weight_decay: 1.0e-4
+  adam_eps: 1.0e-7
+  warmup_iters: 1000
+  warmup_factor: 0.0
+  lr_scheduler: warmup_cosine
+  clip_grad_enabled: true
+  clip_grad_norm: 0.01
+  amp_enabled: false
+  amp_dtype: float16
+
+train:
+  batch_size_total: 8
+  num_workers: 4
+  prefetch_factor: 2
+  seed: 42
+  log_period: 20
+  checkpoint_period: 30000
+  find_unused_parameters: false
+
+postprocess:
+  cellprob_threshold: 0.0
+  flow_threshold: 0.4
+  niter: 1000
+  min_size: 15
+  interp: true
+  resample: true
+  restore_to_original: true
+
+inference:
+  tile_size: 1024
+  tile_overlap: 0.1
+  tile_batch_size: 1
+  use_percentile_norm: true

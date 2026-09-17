@@ -50,11 +50,13 @@ pip install diffusers==0.37.1 transformers==5.5.0 peft==0.18.1 accelerate==1.13.
 | CLIP ViT-L/14（评估打分） | [openai/clip-vit-large-patch14](https://huggingface.co/openai/clip-vit-large-patch14) |
 | DINO ViT-S/16（t-SNE 可视化） | [facebook/dino-vits16](https://huggingface.co/facebook/dino-vits16) |
 
-本项目自训权重（**将上传至 HuggingFace，链接稍后更新**）：
+本项目自训权重（**将上传至 HuggingFace，链接稍后更新**）。推理需要以下三项 + Z-Image-base：
 
 | 权重 | 说明 |
 | --- | --- |
-| TIDE 高密度后训练 checkpoint | **推理默认 checkpoint**，四目录结构见下 |
+| TIDE 高密度后训练 checkpoint | **推理主 checkpoint**，四目录结构见下 |
+| 阶段 1：T2I LoRA | 推理时需先 merge 进 Z-Image-base 重建 image 分支 |
+| 阶段 2：mini-transformer | 推理时用它重建 depth / mask 分支底座 |
 | 颜色风格后训练 checkpoint | 可选，支持 `color_style` 控制 |
 
 > TODO: 自训权重 HF 链接 —— 待上传后补充。
@@ -78,16 +80,20 @@ TIDE checkpoint 为四目录结构，加载时四者必须齐全：
 {"file_name": "分子筛/yyy.png", "structural_prompt_gpt": "SEM image of ..."}
 ```
 
-加载完整 TIDE checkpoint，对 jsonl 中的每条 prompt 同时生成 image + depth + mask 三个分支的产物：
+加载完整 TIDE 模型（Z-Image-base + T2I LoRA + mini-transformer + TIDE checkpoint），对 jsonl 中的每条 prompt 同时生成 image + depth + mask 三个分支的产物：
 
 ```bash
 MODEL_PATH=/path/to/z-image-base \
 TIDE_CHECKPOINT=/path/to/tide_checkpoint \
+PRETRAINED_LORA_PATH=/path/to/lora_zimage_base_v2_stratified \
+MINI_TRANSFORMER_PATH=/path/to/checkpoint-286500 \
 JSONL_PATH=/path/to/prompts.jsonl \
 DATA_ROOT=/path/to/images \
 MAX_PROMPTS=4 SAMPLES_PER_PROMPT=1 \
 bash scripts/sample/sample_uni_post_zimage.sh
 ```
+
+> 推理时模型是按「base + merge T2I LoRA → image 分支；mini-transformer → depth/mask 分支；再加载 TIDE checkpoint 的三分支 LoRA + TAN」重建的，所以前四个路径缺一不可。
 
 产物（默认 `./data_samples_zimage/`）：
 

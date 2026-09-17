@@ -16,11 +16,14 @@ set -euo pipefail
 #   MAX_PROMPTS=100 SAMPLES_PER_PROMPT=4 bash scripts/sample/sample_uni_post_zimage.sh
 #   SEED=42 bash scripts/sample/sample_uni_post_zimage.sh  # optional reproducible run
 
-PROJECT_DIR="/instrument/micro_img/users/wanghuihan/code/Z-Image"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="${PROJECT_DIR:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
 cd "${PROJECT_DIR}"
 
-source /root/miniconda3/etc/profile.d/conda.sh
-conda activate /instrument/micro_img/users/wanghuihan/envs/zimage
+CONDA_SH="${CONDA_SH:-/root/miniconda3/etc/profile.d/conda.sh}"
+CONDA_ENV="${CONDA_ENV:-/instrument/micro_img/users/wanghuihan/envs/zimage}"
+source "${CONDA_SH}"
+conda activate "${CONDA_ENV}"
 
 JSONL_PATH="${JSONL_PATH:-/instrument/micro_img/users/wn/code/characterization/Uni-EM/cleaning_data/Data_Flywheel/20260428/0428uniset_v4.jsonl}"
 DATA_ROOT="${DATA_ROOT:-/instrument/micro_img/users/wn/code/characterization/Uni-EM/cleaning_data/1st_remove_watermark/data_v1_all_remove_bar}"

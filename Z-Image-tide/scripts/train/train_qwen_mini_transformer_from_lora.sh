@@ -67,7 +67,7 @@ EXP_NAME="${EXP_NAME:-qwen_mini_transformer_from_lora_fullft_zero2_stable_v1}"
 REPORT_TO="swanlab"
 EXPERIMENT_NAME="${EXP_NAME}"
 TRACKER_PROJECT="qwen_image_mini"
-export SWANLAB_API_KEY="${SWANLAB_API_KEY:-UiqzFh2TwfwoX5RylvbL4}"
+export SWANLAB_API_KEY="${SWANLAB_API_KEY:-<your-swanlab-api-key>}"
 
 # ---------- Checkpoint ----------
 CKPT_SAMPLES=1000

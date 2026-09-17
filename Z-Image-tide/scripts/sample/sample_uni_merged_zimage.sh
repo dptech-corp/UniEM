@@ -44,7 +44,7 @@ NUM_INFERENCE_STEPS="${NUM_INFERENCE_STEPS:-50}"
 GUIDANCE_SCALE="${GUIDANCE_SCALE:-4.0}"
 SWANLAB_PROJECT="${SWANLAB_PROJECT:-}"
 SWANLAB_MODE="${SWANLAB_MODE:-cloud}"
-export SWANLAB_API_KEY="${SWANLAB_API_KEY:-UiqzFh2TwfwoX5RylvbL4}"
+export SWANLAB_API_KEY="${SWANLAB_API_KEY:-<your-swanlab-api-key>}"
 
 _auto_detect_low_vram() {
   python - <<'PY'

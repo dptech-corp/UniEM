@@ -74,7 +74,7 @@ SWANLAB_MODE="${SWANLAB_MODE:-cloud}"
 export SWANLAB_MODE
 # 与仓库其它 .sh 一致：内嵌共用 key。想用自己的 key 就 `export SWANLAB_API_KEY=<key>`
 # 覆盖；不想上传云端就 `SWANLAB_MODE=offline`。
-export SWANLAB_API_KEY="${SWANLAB_API_KEY:-UiqzFh2TwfwoX5RylvbL4}"
+export SWANLAB_API_KEY="${SWANLAB_API_KEY:-<your-swanlab-api-key>}"
 
 # ---------- Checkpoint ----------
 CKPT_STEPS="${CKPT_STEPS:-5000}"

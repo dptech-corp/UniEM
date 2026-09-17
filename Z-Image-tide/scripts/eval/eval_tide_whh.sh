@@ -68,7 +68,7 @@ if [ -n "${3:-}" ] || [ -z "${CUDA_VISIBLE_DEVICES:-}" ]; then
 fi
 export PYTHONUNBUFFERED=1
 export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
-export SWANLAB_API_KEY="${SWANLAB_API_KEY:-UiqzFh2TwfwoX5RylvbL4}"
+export SWANLAB_API_KEY="${SWANLAB_API_KEY:-<your-swanlab-api-key>}"
 
 # ---- 路径 ----
 EVAL_DIR="${DATA_DIR}/eval"

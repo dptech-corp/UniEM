@@ -42,7 +42,7 @@ OUTPUT_DIR="./outputs/${EXP_NAME}"
 REPORT_TO="swanlab"
 EXPERIMENT_NAME="${EXP_NAME}"
 TRACKER_PROJECT="z_image_lora"
-export SWANLAB_API_KEY="${SWANLAB_API_KEY:-UiqzFh2TwfwoX5RylvbL4}"
+export SWANLAB_API_KEY="${SWANLAB_API_KEY:-<your-swanlab-api-key>}"
 
 # ---------- Checkpoint ----------
 CKPT_STEPS=9999999

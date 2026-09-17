@@ -72,7 +72,7 @@ NUM_SHARDS="${NUM_SHARDS:-1}"
 SWANLAB_PROJECT="${SWANLAB_PROJECT:-}"
 SWANLAB_EXPERIMENT_PREFIX="${SWANLAB_EXPERIMENT_PREFIX:-high_density_gray_color_10k}"
 SWANLAB_MODE="${SWANLAB_MODE:-cloud}"
-export SWANLAB_API_KEY="${SWANLAB_API_KEY:-UiqzFh2TwfwoX5RylvbL4}"
+export SWANLAB_API_KEY="${SWANLAB_API_KEY:-<your-swanlab-api-key>}"
 
 if [ "${NUM_SHARDS}" -gt 1 ]; then
   PLAN_PATH="${PLAN_DIR}/sampling_plan_shard${SHARD}of${NUM_SHARDS}.json"

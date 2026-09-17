@@ -164,7 +164,7 @@ export NO_PROXY=localhost,127.0.0.1
 
 训练/采样脚本默认 `--report_to swanlab`，tracker project 名为 `z_image_tide`。
 
-> ⚠️ **安全隐患**：SwanLab API key `UiqzFh2TwfwoX5RylvbL4` 目前在几乎所有 `.sh` 脚本里**明文硬编码**（`export SWANLAB_API_KEY=...`）。
+> ⚠️ **安全隐患**：SwanLab API key `<your-swanlab-api-key>` 目前在几乎所有 `.sh` 脚本里**明文硬编码**（`export SWANLAB_API_KEY=...`）。
 > - 这是私有 key，**勿外泄、勿提交到公开仓库**。
 > - 建议改为从环境变量注入：脚本里写法已是 `${SWANLAB_API_KEY:-<默认明文>}`，所以你只要 `export SWANLAB_API_KEY=<自己的key>` 即可覆盖。
 > - 不想用云端日志：设 `SWANLAB_MODE=offline`（或 `disabled`）。
@@ -587,7 +587,7 @@ bash scripts/eval/tsne_gen_tide_zimage.sh    # 调 TSNE_visual.py
 ## 10. 避坑清单
 
 1. **硬编码绝对路径无处不在** —— `DATA_ROOT`、各权重路径、`checkpoint-286500`、`outputs/...` 实验名、`src_seg` 里 `siyuan`/`yiming` 的路径。换机器/账号时挨个核对；脚本里多数已写成 `${VAR:-默认}`，可用环境变量覆盖。
-2. **SwanLab API key 明文写死**（`UiqzFh2TwfwoX5RylvbL4`）—— 私有勿外泄；用 `export SWANLAB_API_KEY=...` 覆盖，或 `SWANLAB_MODE=offline` 关云端。
+2. **SwanLab API key 明文写死**（`<your-swanlab-api-key>`）—— 私有勿外泄；用 `export SWANLAB_API_KEY=...` 覆盖，或 `SWANLAB_MODE=offline` 关云端。
 3. **双环境别搞混** —— 训练/采样/图像指标用 `zimage`；分割评估用 `torch22`（`eval_tide_whh.sh` 会自己切）。
 4. **训练阶段顺序不能跳** —— LoRA → mini-transformer → TIDE。不传 `mini_transformer_path`，depth/mask 分支随机初始化，效果大幅变差。仓库已备 `checkpoint-286500` 可直接复用。
 5. **checkpoint 格式不兼容** —— Z-Image TIDE 是四目录结构，Qwen TIDE 是单文件，互不通用；评估前确认四个子目录齐全。

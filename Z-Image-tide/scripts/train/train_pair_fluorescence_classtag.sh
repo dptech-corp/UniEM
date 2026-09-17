@@ -105,7 +105,7 @@ TRACKER_PROJECT="${TRACKER_PROJECT:-z_image_pair}"
 EXPERIMENT_NAME="${EXPERIMENT_NAME:-${EXP_NAME}}"
 SWANLAB_MODE="${SWANLAB_MODE:-cloud}"
 export SWANLAB_MODE
-export SWANLAB_API_KEY="${SWANLAB_API_KEY:-UiqzFh2TwfwoX5RylvbL4}"
+export SWANLAB_API_KEY="${SWANLAB_API_KEY:-<your-swanlab-api-key>}"
 
 # ---------- Checkpoint ----------
 CKPT_SAMPLES="${CKPT_SAMPLES:-10000}"

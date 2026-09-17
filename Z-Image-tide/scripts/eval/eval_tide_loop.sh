@@ -28,7 +28,8 @@ MINI_TRANSFORMER_PATH="./checkpoint-286500"
 JSONL_PATH="data/g3_combined_v4.jsonl"
 DATA_ROOT="/instrument/micro_img/users/wn/code/characterization/Uni-EM/cleaning_data/1st_remove_watermark/data_v1_all_remove_bar"
 CLIP_MODEL_PATH="/instrument/micro_img/users/chenjiatian/code/PathDiff-main/clip-vit-large-patch14"
-SAMPLING_PLAN="./outputs/eval_lora_loop/checkpoint-29952/sampling_plan.json"
+# 用 eval_common.py 生成：python eval_common.py --jsonl_path <数据.jsonl> --output ./outputs/sampling_plan.json
+SAMPLING_PLAN="${SAMPLING_PLAN:-./outputs/sampling_plan.json}"
 
 # ---------- 评估超参 ----------
 RESOLUTION=512

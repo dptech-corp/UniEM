@@ -25,7 +25,7 @@ _ZIMAGE_SRC = str(_PROJECT_ROOT / "src")
 if _ZIMAGE_SRC not in sys.path:
     sys.path.insert(0, _ZIMAGE_SRC)
 
-from eval_lora import (
+from eval_common import (
     _barrier,
     _compute_clip_scores,
     _extract_inception_features,

@@ -1,5 +1,7 @@
 # Z-Image TIDE 项目指南（PROJECT_GUIDE.md）
 
+> **注意**：本指南记录的是原始完整工作区（含 Qwen 变体线、fluorescence/pair 实验线、多模型基线对比等）。本仓库（Z-Image-tide）只保留了 Z-Image 主线的训练与推理代码，指南中涉及的 `src_qwen*`、`src_pair`、`third_party/`、`eval_lora.py`、`eval_sdxl.py`、`sample_from_jsonl_*.py` 等已不在本仓库内；`eval_lora.py` 中的公共评估函数已迁移至 `eval_common.py`。其余内容与主线代码一致。
+
 > 面向**新接手的同事及其 AI agent**的上手文档。读完这一篇，你（或你的 agent）应当能在 `DP_HH_4090` 上独立完成：环境准备 → 数据/缓存 → 训练 → 采样生成 → 评估 的完整闭环。
 >
 > - **代码库位置**：`DP_HH_4090:/instrument/micro_img/users/wanghuihan/code/Z-Image`

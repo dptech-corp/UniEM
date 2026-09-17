@@ -47,8 +47,6 @@ pip install diffusers==0.37.1 transformers==5.5.0 peft==0.18.1 accelerate==1.13.
 | 用途 | HuggingFace 链接 |
 | --- | --- |
 | Z-Image-base（三分支骨干） | [Tongyi-MAI/Z-Image](https://huggingface.co/Tongyi-MAI/Z-Image) |
-| Qwen-Image（可选，Qwen 变体线） | [Qwen/Qwen-Image](https://huggingface.co/Qwen/Qwen-Image) |
-| SDXL（对比基线） | [stabilityai/stable-diffusion-xl-base-1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) |
 | CLIP ViT-L/14（评估打分） | [openai/clip-vit-large-patch14](https://huggingface.co/openai/clip-vit-large-patch14) |
 | DINO ViT-S/16（t-SNE 可视化） | [facebook/dino-vits16](https://huggingface.co/facebook/dino-vits16) |
 
@@ -110,12 +108,19 @@ _plans/            本次采样计划 sampling_plan.json
 ```
 src/             Z-Image 核心（改过的官方代码）
 src_tide/        ★ TIDE 主体（训练 / pipeline / dataset / 缓存）
-src_qwen_tide/   TIDE 的 Qwen-Image 变体线
 src_lora/        阶段 1：基础 LoRA 训练
 src_seg/         分割评估子系统（uni-aims microseg）
 eval_tide.py     ★ TIDE 评估 / 采样核心（--phase generate 即采样入口）
+eval_common.py   评估公共工具（gFID / CLIPScore / 采样计划生成）
+TSNE_visual.py   DINO 特征 t-SNE 分布可视化
 scripts/         所有 .sh 编排入口（train / precompute / sample / eval）
 PROJECT_GUIDE.md 完整项目指南
+```
+
+`eval_tide.py` 需要一个 sampling plan（`--sampling_plan`）；采样脚本会自动生成，手动生成用：
+
+```bash
+python eval_common.py --jsonl_path /path/to/data.jsonl --output ./outputs/sampling_plan.json
 ```
 
 ## License

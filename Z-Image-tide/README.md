@@ -42,7 +42,7 @@ pip install diffusers==0.37.1 transformers==5.5.0 peft==0.18.1 accelerate==1.13.
 
 ## 权重准备
 
-可直接从 HuggingFace 获取的权重：
+可直接从 HuggingFace 获取的权重（国内网络建议走镜像：`export HF_ENDPOINT=https://hf-mirror.com`，再 `hf download <repo_id>`）：
 
 | 用途 | HuggingFace 链接 |
 | --- | --- |

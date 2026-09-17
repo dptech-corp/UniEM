@@ -54,10 +54,8 @@ pip install diffusers==0.37.1 transformers==5.5.0 peft==0.18.1 accelerate==1.13.
 
 | 权重 | 说明 |
 | --- | --- |
-| 阶段 1：T2I LoRA | image 分支起点（`outputs/lora_zimage_base_v2_stratified`） |
-| 阶段 2：mini-transformer | depth / mask 分支初始化（`checkpoint-286500/mini_transformer.pth`） |
-| 阶段 3：TIDE 高密度后训练 checkpoint | **推理默认 checkpoint** |
-| 颜色风格后训练 checkpoint | 可选，`color_style` 控制 |
+| TIDE 高密度后训练 checkpoint | **推理默认 checkpoint**，四目录结构见下 |
+| 颜色风格后训练 checkpoint | 可选，支持 `color_style` 控制 |
 
 > TODO: 自训权重 HF 链接 —— 待上传后补充。
 
@@ -73,14 +71,16 @@ TIDE checkpoint 为四目录结构，加载时四者必须齐全：
 
 ## 推理 demo
 
+输入是一个 jsonl 文件，每行一条样本（`file_name` 为相对 `DATA_ROOT` 的图像路径，prompt 字段默认 `structural_prompt_gpt`）：
+
+```jsonl
+{"file_name": "正极_三元/xxx.png", "structural_prompt_gpt": "SEM image of ..."}
+{"file_name": "分子筛/yyy.png", "structural_prompt_gpt": "SEM image of ..."}
+```
+
+加载完整 TIDE checkpoint，对 jsonl 中的每条 prompt 同时生成 image + depth + mask 三个分支的产物：
+
 ```bash
-# 0) 冒烟测试：不读任何权重，随机初始化跑单步前向，验证环境/显存
-python test_tide_single_step.py
-
-# 1) 官方单图文生图（仅 image 分支，不涉及 TIDE）
-python inference.py
-
-# 2) TIDE 三分支采样（image + depth + mask）
 MODEL_PATH=/path/to/z-image-base \
 TIDE_CHECKPOINT=/path/to/tide_checkpoint \
 JSONL_PATH=/path/to/prompts.jsonl \
@@ -107,13 +107,12 @@ _plans/            本次采样计划 sampling_plan.json
 
 ```
 src/             Z-Image 核心（改过的官方代码）
-src_tide/        ★ TIDE 主体（训练 / pipeline / dataset / 缓存）
-src_lora/        阶段 1：基础 LoRA 训练
+src_tide/        ★ TIDE 主体（pipeline / 三分支模型 / TAN 交互模块）
 src_seg/         分割评估子系统（uni-aims microseg）
-eval_tide.py     ★ TIDE 评估 / 采样核心（--phase generate 即采样入口）
+eval_tide.py     ★ TIDE 采样 / 评估核心（--phase generate 即采样入口）
 eval_common.py   评估公共工具（gFID / CLIPScore / 采样计划生成）
 TSNE_visual.py   DINO 特征 t-SNE 分布可视化
-scripts/         所有 .sh 编排入口（train / precompute / sample / eval）
+scripts/         .sh 编排入口（sample / eval）
 PROJECT_GUIDE.md 完整项目指南
 ```
 

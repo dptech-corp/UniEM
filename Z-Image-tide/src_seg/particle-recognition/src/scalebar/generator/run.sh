@@ -1,2 +1,0 @@
-export DATA_ROOT='/vepfs/fs_users/haoyitao/projects/02_SEM/dataset/scalebar_recognization'
-python src/scalebar/generator/step02_scalebar_generator.py  --seed 123456 --load background --save generated-hard-colorized --repeats 10 --train_ratio 0.8 --clear --overlay

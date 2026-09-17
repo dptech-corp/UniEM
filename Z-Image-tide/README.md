@@ -37,7 +37,7 @@ pip install diffusers==0.37.1 transformers==5.5.0 peft==0.18.1 accelerate==1.13.
 注意：
 
 - `pyproject.toml` 只声明官方原生推理的最小依赖，**不要**按它重建 TIDE 环境，以上表为准。
-- 分割评估子系统（`src_seg/`）需要**独立环境**（detectron2 + Mask2Former CUDA 算子），与训练/采样环境不可混用，见 PROJECT_GUIDE.md §9.2。
+- 分割评估（`scripts/eval/eval_tide_whh.sh`）的分割后端是兄弟仓库 [cellpose-dino](../cellpose-dino)（环境需 transformers 4.57.x，见该仓库 README）；推理 checkpoint 通过 `CELLPOSE_CHECKPOINT` 环境变量指定（`CELLPOSE_CONFIG` 指定 yaml）。
 - 不想用 SwanLab 云端日志：`export SWANLAB_MODE=offline`；使用云端请 `export SWANLAB_API_KEY=<自己的 key>`。
 
 ## 权重准备
@@ -114,7 +114,7 @@ _plans/            本次采样计划 sampling_plan.json
 ```
 src/             Z-Image 核心（改过的官方代码）
 src_tide/        ★ TIDE 主体（pipeline / 三分支模型 / TAN 交互模块）
-src_seg/         分割评估子系统（uni-aims microseg）
+src_seg/         分割评估脚本（分割后端为 ../cellpose-dino）
 eval_tide.py     ★ TIDE 采样 / 评估核心（--phase generate 即采样入口）
 eval_common.py   评估公共工具（gFID / CLIPScore / 采样计划生成）
 TSNE_visual.py   DINO 特征 t-SNE 分布可视化

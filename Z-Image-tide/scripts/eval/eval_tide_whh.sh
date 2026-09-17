@@ -13,11 +13,14 @@
 # ============================================================
 set -euo pipefail
 
-PROJECT_ROOT="/instrument/micro_img/users/wanghuihan/code/Z-Image"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="${PROJECT_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
 
-# ---- 激活环境 ----
-source /root/miniconda3/etc/profile.d/conda.sh
-conda activate /instrument/micro_img/users/wanghuihan/envs/torch22
+# ---- 激活环境（cellpose-dino 推理环境，需 transformers 4.57.x）----
+CONDA_SH="${CONDA_SH:-/root/miniconda3/etc/profile.d/conda.sh}"
+CONDA_ENV="${CONDA_ENV:-/instrument/micro_img/users/siyuan/conda_env/torch22}"
+source "${CONDA_SH}"
+conda activate "${CONDA_ENV}"
 
 # ---- 参数 ----
 DATA_DIR="${1:-${PROJECT_ROOT}/data_samples_zimage}"
@@ -78,9 +81,11 @@ MASK_SEG="${EVAL_DIR}/seg_mask"
 GEN_SEG="${EVAL_DIR}/seg_image"
 MASK_TAG="TAG_mask_${DATA_NAME}"
 GEN_TAG="TAG_gen_${DATA_NAME}"
-UNIAMS="${PROJECT_ROOT}/src_seg/uni-aims_microseg_eval"
 EVAL_SCRIPTS="${PROJECT_ROOT}/src_seg/eval_scripts"
-LMDB_CACHE_DIR="${EVAL_DIR}/lmdb_cache"
+# cellpose-dino 分割后端（配置与权重可用环境变量覆盖）
+CELLPOSE_DINO_ROOT="${CELLPOSE_DINO_ROOT:-$(cd "${PROJECT_ROOT}/.." && pwd)/cellpose-dino}"
+CELLPOSE_CONFIG="${CELLPOSE_CONFIG:-${CELLPOSE_DINO_ROOT}/configs/train_dinov3_cellpose_1024.yaml}"
+CELLPOSE_CHECKPOINT="${CELLPOSE_CHECKPOINT:-/path/to/cellpose_dino_checkpoint}"
 LOG_DIR="${PROJECT_ROOT}/logs"
 FILTER_IOU_GT="${FILTER_IOU_GT:-0.9}"
 FILTERED_DATA_DIR="${FILTERED_DATA_DIR:-${DATA_DIR}_iou_gt_${FILTER_IOU_GT}_symlink}"
@@ -90,7 +95,7 @@ METRICS_ACCELERATE="${METRICS_ENV}/bin/accelerate"
 CPU_WORKERS="${CPU_WORKERS:-$(python -c 'import os; print(min(64, max(4, (os.cpu_count() or 8) * 2)))')}"
 export CPU_WORKERS
 
-mkdir -p "${LMDB_CACHE_DIR}" "${LOG_DIR}"
+mkdir -p "${LOG_DIR}"
 
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 SHARD_LABEL="all"
@@ -484,24 +489,33 @@ activate_stable_missing_subset() {
     printf "%s" "${stable_subset}"
 }
 
+# cellpose-dino 分割：按 GPU 数做进程内分片（crc32 interleave），等待全部完成
+_run_cellpose_seg() {
+    local ROOT="$1" OUT="$2" NGPU="$3" GPUS="$4"
+    local GPU_ARRAY=()
+    IFS=',' read -r -a GPU_ARRAY <<< "${GPUS}"
+    local pids=() rc=0 i
+    for ((i = 0; i < NGPU; i++)); do
+        CUDA_VISIBLE_DEVICES="${GPU_ARRAY[$i]}" python -u "${EVAL_SCRIPTS}/cellpose_seg_folder.py" \
+            --root "${ROOT}" --out "${OUT}" \
+            --config "${CELLPOSE_CONFIG}" --checkpoint "${CELLPOSE_CHECKPOINT}" \
+            --shard-id "${i}" --num-shards "${NGPU}" &
+        pids+=($!)
+    done
+    for i in "${!pids[@]}"; do
+        wait "${pids[$i]}" || rc=1
+    done
+    return ${rc}
+}
+
 # 运行分割 + 子进度条
 run_seg_tracked() {
     local ROOT="$1" TAG="$2" OUT="$3" NGPU="$4" GPUS="$5" BATCH="$6" LOGFILE="$7" LABEL="$8"
     local SHARD_MODE="${9:-normal}"
 
-    mkdir -p "${LMDB_CACHE_DIR}/${TAG}"
     (
-        set -o pipefail
-        CUDA_VISIBLE_DEVICES="${GPUS}" python -u train_net.py \
-            --eval-only --num-gpus "${NGPU}" \
-            --config-file "${UNIAMS}/configs/infer.yaml" \
-            DATASETS.TRAIN='[]' \
-            SEM_SCENARIO.ROOT="${ROOT}" SEM_SCENARIO.TAG="${TAG}" \
-            SEM_SCENARIO.LMDB_PATH="${LMDB_CACHE_DIR}" \
-            OUTPUT_DIR="${OUT}" TEST.BATCH_SIZE_TOTAL="${BATCH}" \
-            "${SEG_FAST_OPTS[@]}" \
-            2>&1 | _normalize_log_stream > "${LOGFILE}"
-    ) &
+        _run_cellpose_seg "${ROOT}" "${OUT}" "${NGPU}" "${GPUS}"
+    ) > "${LOGFILE}" 2>&1 &
     local SEG_PID=$!
 
     _monitor_seg_outputs "${ROOT}" "${OUT}" "${LABEL}" "${SEG_PID}" "${SHARD_MODE}" &
@@ -908,13 +922,15 @@ $(printf '\033[1;33m')╚══════════════════�
 
 BANNER
 
-export PYTHONPATH="${PROJECT_ROOT}/src_seg/particle-recognition:${PYTHONPATH:-}"
-cd "${UNIAMS}"
+export PYTHONPATH="${CELLPOSE_DINO_ROOT}:${PYTHONPATH:-}"
+cd "${PROJECT_ROOT}"
 
-SEG_FAST_OPTS=(
-    MODEL.TILE_PARAMS.TILE_BATCHSIZE=4
-    TEST.AUTOCAST.ENABLED=true
-)
+if [ ! -f "${CELLPOSE_CONFIG}" ]; then
+    echo "❌ cellpose-dino 配置不存在: ${CELLPOSE_CONFIG}（用 CELLPOSE_CONFIG 覆盖）" >&2; exit 1
+fi
+if [ ! -d "${CELLPOSE_CHECKPOINT}" ] && [ ! -f "${CELLPOSE_CHECKPOINT}" ]; then
+    echo "❌ cellpose-dino 权重不存在: ${CELLPOSE_CHECKPOINT}（用 CELLPOSE_CHECKPOINT 覆盖）" >&2; exit 1
+fi
 
 # ============================================================
 # Step 1 & 2 : 实例分割（mask + gen）
@@ -996,34 +1012,14 @@ elif [ "${NUM_GPUS}" -ge 2 ] && [ "${MASK_DONE}" -eq 0 ] && [ "${GEN_DONE}" -eq 
     step_start "分割 mask + gen 并行 mask GPU ${GPUS_A} gen GPU ${GPUS_B}"
     CUR=$((CUR + 1))
 
-    mkdir -p "${LMDB_CACHE_DIR}/${MASK_RUN_TAG}" "${LMDB_CACHE_DIR}/${GEN_RUN_TAG}"
-
     (
-        set -o pipefail
-        CUDA_VISIBLE_DEVICES="${GPUS_A}" python -u train_net.py \
-            --eval-only --num-gpus "${HALF}" \
-            --config-file "${UNIAMS}/configs/infer.yaml" \
-            DATASETS.TRAIN='[]' \
-            SEM_SCENARIO.ROOT="${MASK_RUN_ROOT}" SEM_SCENARIO.TAG="${MASK_RUN_TAG}" \
-            SEM_SCENARIO.LMDB_PATH="${LMDB_CACHE_DIR}" \
-            OUTPUT_DIR="${MASK_SEG}" TEST.BATCH_SIZE_TOTAL="${BATCH_A}" \
-            "${SEG_FAST_OPTS[@]}" \
-            2>&1 | _normalize_log_stream > "${MASK_LOG}"
-    ) &
+        _run_cellpose_seg "${MASK_RUN_ROOT}" "${MASK_SEG}" "${HALF}" "${GPUS_A}"
+    ) > "${MASK_LOG}" 2>&1 &
     PID_MASK=$!
 
     (
-        set -o pipefail
-        CUDA_VISIBLE_DEVICES="${GPUS_B}" python -u train_net.py \
-            --eval-only --num-gpus "$((NUM_GPUS - HALF))" \
-            --config-file "${UNIAMS}/configs/infer.yaml" \
-            DATASETS.TRAIN='[]' \
-            SEM_SCENARIO.ROOT="${GEN_RUN_ROOT}" SEM_SCENARIO.TAG="${GEN_RUN_TAG}" \
-            SEM_SCENARIO.LMDB_PATH="${LMDB_CACHE_DIR}" \
-            OUTPUT_DIR="${GEN_SEG}" TEST.BATCH_SIZE_TOTAL="${BATCH_B}" \
-            "${SEG_FAST_OPTS[@]}" \
-            2>&1 | _normalize_log_stream > "${GEN_LOG}"
-    ) &
+        _run_cellpose_seg "${GEN_RUN_ROOT}" "${GEN_SEG}" "$((NUM_GPUS - HALF))" "${GPUS_B}"
+    ) > "${GEN_LOG}" 2>&1 &
     PID_GEN=$!
 
     _monitor_seg_outputs "${MASK_RUN_ROOT}" "${MASK_SEG}" "mask" "${PID_MASK}" "${MASK_RUN_SHARD_MODE}" &
@@ -1061,7 +1057,7 @@ else
         step_start "检查 mask 分割结果"
         step_ok "mask 分割结果已完整，跳过"
     else
-        step_start "分割 mask (uni-aims)"
+        step_start "分割 mask (cellpose-dino)"
         if run_seg_tracked "${MASK_RUN_ROOT}" "${MASK_RUN_TAG}" "${MASK_SEG}" "${NUM_GPUS}" "${GPU_LIST}" "${SEG_BATCH}" "${MASK_LOG}" "mask" "${MASK_RUN_SHARD_MODE}"; then
             if seg_done "${MASK_RUN_ROOT}" "${MASK_SEG}" "mask" "${MASK_RUN_SHARD_MODE}"; then
                 step_ok "mask 分割完成"
@@ -1077,7 +1073,7 @@ else
         step_start "检查 gen image 分割结果"
         step_ok "gen image 分割结果已完整，跳过"
     else
-        step_start "分割 gen image (uni-aims)"
+        step_start "分割 gen image (cellpose-dino)"
         if run_seg_tracked "${GEN_RUN_ROOT}" "${GEN_RUN_TAG}" "${GEN_SEG}" "${NUM_GPUS}" "${GPU_LIST}" "${SEG_BATCH}" "${GEN_LOG}" "gen" "${GEN_RUN_SHARD_MODE}"; then
             if seg_done "${GEN_RUN_ROOT}" "${GEN_SEG}" "gen" "${GEN_RUN_SHARD_MODE}"; then
                 step_ok "gen 分割完成"

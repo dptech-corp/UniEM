@@ -56,6 +56,7 @@ pip install -e ../Z-Image-tide/src_seg/particle-recognition   # uniaims 包（�
 | ControlNet checkpoint | `xl-260314_detailed_v3_round2`（详细描述 prompt 版）/ `xl-260314_tag_v3_round2`（tag 版） |
 | SDXL 图像 LoRA | 生成图像风格 / 域适配 LoRA |
 | flowmap LoRA | 推理第 1 步生成 flowmap 用 |
+| 分割模型 checkpoint（d2 `sam_vitb_maskonflow`） | 推理第 2 步 flowmap → JSON 用（`model.pth` + yaml 配置） |
 
 > TODO: 自训权重 HF 链接 —— 待上传后补充。
 
@@ -93,7 +94,10 @@ bash pipeline/4_json_to_img_contolnet_0.sh       # 3. ControlNet 条件生成最
    （`accelerate launch --num_processes=N` 多卡）。代码自包含，仅依赖第三方库。
 2. **flowmap 转 JSON**（`3_flowmap_to_json_distributed.sh` → `pipeline/infer_distributed.py`）：
    对 flowmap 做实例分割，输出 LabelMe 格式 JSON。依赖 uniaims 包
-   （`pip install -e ../Z-Image-tide/src_seg/particle-recognition`）+ detectron2 环境。
+   （`pip install -e ../Z-Image-tide/src_seg/particle-recognition`）+ detectron2 环境 +
+   分割模型 checkpoint（d2 `sam_vitb_maskonflow`）。模型配置默认读
+   `pipeline/seg_config.json`（其中 `config_path` 指向分割模型的 yaml，需改成你的本地路径），
+   也可用环境变量 `SEG_CONFIG` 指定其他配置文件。
 3. **ControlNet 推理**（`4_json_to_img_contolnet_0.sh` → 仓库根目录
    `test_controlnet_with_genmask_260113.py`）：加载 SDXL base + VAE + ControlNet
    checkpoint + 图像 LoRA，以 JSON/flowmap 为条件批量生成最终图像。

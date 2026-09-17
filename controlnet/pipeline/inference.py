@@ -95,9 +95,11 @@ def extract_2_labelme(model_name, datadir, output_json_dir, output_vis_dir, inve
     output_json_dir.mkdir(parents=True, exist_ok=True)
     output_vis_dir.mkdir(parents=True, exist_ok=True)
 
-    # 保持原样：获取配置
-    # config = datautils.get_config("../test/functest/seg_config.json", model_name)
-    config = datautils.get_config("/instrument/micro_img/users/siyuan/uni-aims/particle-recognition/test/functest/seg_config.json", model_name)
+    # 分割模型配置：默认用本目录自带的 seg_config.json，可用 SEG_CONFIG 覆盖
+    seg_config_path = os.environ.get(
+        "SEG_CONFIG", str(Path(__file__).resolve().parent / "seg_config.json")
+    )
+    config = datautils.get_config(seg_config_path, model_name)
     model_config = config["config"]
 
     if invert_prob:

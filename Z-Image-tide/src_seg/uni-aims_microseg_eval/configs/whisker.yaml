@@ -1,0 +1,288 @@
+OUTPUT_DIR: ./experiments/whisker_0205 # 输出目录，用于保存模型检查点、日志等
+
+WANDB:  
+  ENABLED: false  # 是否启用 WANDB
+  API_KEY: './configs/_wandb_api_key.txt'  # WANDB API 密钥文件路径
+  PROJECT: ''  # WANDB 项目名称
+  NAME: ''  # WANDB 运行名称
+  
+MODEL:  # 模型整体配置
+  # WarpModel Type: BaseModel or TileStitchModel
+  TYPE: TileStitchModel  # 模型类型（TileStitchModel 表示平铺拼接模型）
+  TILE_PARAMS:  # 平铺的参数配置
+    TTA: true  # 是否启用 Test Time Augmentation（测试时增强）
+    TTA_DIRECTIVE: [flow_pred, normal_pred]  # TTA 指令，指定哪些头输出在反增强时翻转
+    TILE_SIZE: 1024  # 平铺块的大小
+    TILE_OVERLAP: 0.1  # 平铺块的重叠比例
+    TILE_BATCHSIZE: 1  # 平铺处理的批次大小
+  PREPARE_IMAGE:  # 图像预处理配置
+    NORMALIZE:  # 图像归一化
+      ENABLED: True  # 是否启用归一化
+      LOWER: 1 
+      UPPER: 99
+    RGB_TO_GRAY: false  # 是否将 RGB 图像转换为灰度
+    SIZE_DIVISIBILITY: 0  # 图像大小的可分性，0表示不处理
+  # Model Architecture
+  NAME: multidecoder_model
+  WEIGHTS: '/instrument/micro_img/users/xiazhiyi/sem/uni-aims_microseg_refactor/experiments/flow_dep_crack_joint_multidecoder_1024/model_final.pth' # 模型整体的预训练权重路径
+  # Architecture specific parameters
+  ## Backbone
+  BACKBONE:
+    ### enc-dec menu: sam_vit, smp_model (hf_model)
+    ### encoder-only menu: (to add: vit, hf_model), may need to add neck for encoder-only model
+    # NAME: smp_model
+    # SMP_MODEL:
+    #   ARCH: unet
+    #   ENCODER_NAME: mit_b5
+    #   KWARGS:
+    #     img_size: 1024
+    #   NIN: 3
+    #   NOUT: 3
+
+    # NAME: sam_model
+    # SAM_MODEL:
+    #   NAME: vit_b
+    #   WEIGHTS: ./weights/sam_vit_b_01ec64.pth
+
+    NAME: hf_model  # 主干网络类型（HuggingFace 模型）
+    HF_MODEL:  # HuggingFace 模型具体配置
+      NAME: ''  # 模型名称（如果提供本地路径则无需）
+      LOCAL_PATH: ./weights/dinov3-vit-b  # 本地模型路径
+      NIN: 3  # 输入通道数
+      NOUT: 256  # backbone输出通道数(如果有neck就是neck的输出通道数；AutoModel的输出通道数在下面改)
+      KWARGS:  # 这里修改输入AutoModel的参数
+        image_size: 1024  # 图像大小
+        patch_size: 16  # 补丁大小
+      
+  ## Head
+  MULTIDECODER: # 多头配置
+    ### decoder as well
+    NAME: [flow_prob_decoder, dep_norm_decoder, crack_decoder]
+    FLOW_PROB_DECODER:
+      NAME: MULTIHEAD_DECODER
+      CUT_GRAD: false
+      NECK:
+        NAME: dpt_neck
+      MULTIHEAD:
+        NAME: [flow_prob_head]
+        FLOW_PROB_HEAD:
+          # NIN: 256 # using last_feature_dim
+          NCHANNELS: [128, 128] #[256, 256]
+          FLOW_LOSS: 
+            TYPE: MSELoss
+            MASK_ON_EMPTY: true # 是否在空区域施加loss掩码
+            WEIGHT: 0.5
+          PROB_LOSS:
+            TYPE: BCEWithLogitsLoss
+            WEIGHT: 1.0
+          CURL_LOSS:
+            TYPE: MSELoss
+            WEIGHT: 0.0
+    DEP_NORM_DECODER:
+      NAME: MULTIHEAD_DECODER
+      CUT_GRAD: false
+      NECK:
+        NAME: dpt_neck
+      MULTIHEAD:
+        NAME: [dep_norm_head, mline_edge_head]
+        DEP_NORM_HEAD:
+          # NIN: 256 # using last_feature_dim
+          NCHANNELS: [128, 128]
+          DEPTH_LOSS:
+            TYPE: TrimmedProcrustesLoss
+            WEIGHT: 1.0
+            ALPHA: 0.5
+            SCALES: 4
+          NORMAL_LOSS:
+            TYPE: MSELoss
+            WEIGHT: 1.0
+        MLINE_EDGE_HEAD:
+          NCHANNELS: [128, 128]
+          MLINE_LOSS:
+            TYPE: BCE
+            WEIGHT: 1.0
+          EDGE_LOSS:
+            TYPE: BCE
+            WEIGHT: 1.0
+    CRACK_DECODER:
+      NAME: MULTIHEAD_DECODER
+      CUT_GRAD: false
+      NECK:
+        NAME: dpt_neck
+      MULTIHEAD:
+        NAME: [crack_head]
+        CRACK_HEAD:
+          NCHANNELS: [128, 128]
+          PROB_CRACK_LOSS:
+            TYPE: BCEWithLogitsLoss
+            WEIGHT: 1.0
+
+  # Postprocessor for evaluation
+  POSTPROCESSOR:
+    NAME: [flow2mask_whisker, output]
+    # NAME: [flow2mask, output]
+    FLOW2MASK_WHISKER:
+      CELLPROB_THRESHOLD: 0.0
+      FLOW_THRESHOLD: 0.4
+      INTERP: true
+      MIN_SIZE: 15
+      NITER: 1000
+      PRECURSOR: [flow_prob_head]
+      RESAMPLE: true
+      TYPE: cellpose
+    
+    OUTPUT:
+      PRECURSOR: [flow2mask_whisker]
+
+TRAIN:
+  BATCH_SIZE_TOTAL: 4
+TEST:
+  EXPECTED_RESULTS: []
+  BATCH_SIZE_TOTAL: 4
+  EVAL_PERIOD: 180000
+  AUTOCAST: # 自动混合精度
+    ENABLED: false
+  PRECISE_BN: # 精确 BatchNorm
+    ENABLED: false
+    NUM_ITER: 1
+  AUG: # 测试时增强
+    ENABLED: false
+
+SOLVER:
+  IMS_PER_BATCH: 64  # 分布式训练中所有GPU/workers总共处理的图像数量，这个参数目前没用，当前被TRAIN.BATCH_SIZE_TOTAL替代
+  REFERENCE_WORLD_SIZE: 0 # 参考大小（用于自动缩放），同上
+  MAX_ITER: 270000  # 最大迭代次数
+  STEPS: [120000, 150000, 180000, 210000, 240000]  # 学习率衰减步骤
+  CHECKPOINT_PERIOD: 60000  # 检查点保存周期
+  OPTIMIZER: ADAMW  # 优化器类型（AdamW）
+  ADAM_EPS: 1.0e-07  # Adam epsilon 值
+  MOMENTUM: 0.9  # 动量
+  NESTEROV: false  # 是否使用 Nesterov 动量
+  BASE_LR: 0.0001  # 基础学习率
+  BIAS_LR_FACTOR: 1.0  # 偏置学习率因子
+  BASE_LR_END: 0.0  # 结束学习率
+  GAMMA: 0.4  # gamma 值（用于学习率调度）
+  LR_SCHEDULER_NAME: WarmupMultiStepLR  # 学习率调度器名称
+  WARMUP_FACTOR: 0  # 预热因子
+  WARMUP_ITERS: 1000  # 预热迭代次数
+  WARMUP_METHOD: linear  # 预热方法（线性）
+  LR_MULTIPLIER:  # 学习率乘数，注意：并不等同于冻结参数！weight_decay依旧会影响参数；同时bn不受lr影响。
+    backbone.model: 0 # dinov3
+    placeholder: 1.0
+  WEIGHT_DECAY: 0.0001  # 权重衰减
+  WEIGHT_DECAY_NORM: 0  # 规范层权重衰减
+  WEIGHT_DECAY_EMBED: 0  # 嵌入层权重衰减
+  WEIGHT_DECAY_BIAS: 0  # 偏置权重衰减
+  CLIP_GRADIENTS:  # 梯度裁剪
+    ENABLED: true  # 是否启用
+    CLIP_TYPE: full_model  # 裁剪类型（全模型）
+    CLIP_VALUE: 0.01  # 裁剪值
+    NORM_TYPE: 2.0  # 规范类型（L2 规范）
+  AMP:  # 自动混合精度
+    ENABLED: false
+  RESCALE_INTERVAL: false
+
+EVALUATOR:  # 评估器配置
+  ROOT: ''  # 根目录，已弃用
+  OUTPUT_VIS: true  # 是否输出可视化
+  OUTPUT_CSV: true  # 是否输出 CSV
+
+DATASETS:  # 数据集配置
+  TRAIN: [SEMScenario_train_lmdb]  # 训练数据集列表
+  TEST: [SEMScenario_benchmark_lmdb]  # 测试数据集列表
+
+DATALOADER:  # 数据加载器配置
+  FILTER_EMPTY_ANNOTATIONS: false  # 是否过滤空注解图像
+  NUM_WORKERS: 16  # 数据加载工作者数
+  PIN_MEMORY: true  # 是否固定内存（加速传输）
+  LOAD_TO_MEMORY: true  # 是否加载到内存
+
+LOADER:
+  JOINT: true  # 是否联合加载多个数据集
+  KEY_DATASET: SEMScenario_train_lmdb  # 关键数据集（用于获取加载器长度）
+
+Nebula_SEM:
+  INPUT:  # 输入配置
+    DATASET_MAPPER_NAME: SEMDepthNormal  # 数据集 Mapper 名称
+    FORMAT: RGB  # 图像格式
+    SIZE_DIVISIBILITY: 16  # 图像大小可分性
+    AffineTransform:  # 直径仿射变换
+      ENABLED: true  # 是否启用
+      DO_FLIP: true  # 是否翻转
+      DO_ROTATE: true  # 是否旋转
+      CROP_SIZE: [1024, 1024]  # 裁剪大小
+      DO_RESCALE: true  # 是否重缩放
+      RESCALE_RANGE: 0.3  # 重缩放范围
+  DO_NORM: false  # 是否规范图像（到 0-1）
+  ROOT: "/instrument/micro_img/users/xiazhiyi/sem/uni-aims_microseg_refactor/_data/SEMsimu/fiber500_silicon"  # 数据集根目录
+
+SEM_SCENARIO:
+  DO_NORM: false
+  INPUT:
+    CopyPasteTransform: {BLEND: true, EMPTY_ONLY: true, ENABLED: false, ENABLEED_IF_OCC_UNDER: 0.3, MAX_PASTE_OBJECTS: null, PCT_OBJECTS_PASTE: 0.5, PROBABILITY: 0.8, SIGMA: 3}
+    DATASET_MAPPER_NAME: SEMScenario_lmdb
+    DiameterAffineTransform:
+      CROP_SIZE: [512, 512]
+      DIAMETER_MODE: median
+      DIAMETER_TARGET: 0
+      DO_FLIP: true
+      DO_RESCALE: true
+      DO_ROTATE: true
+      ENABLED: true
+      FILTER_DIAMETER_RANGE: null
+      RESCALE_RANGE: 0.5
+    FORMAT: RGB
+    GET_MULTI_SCALE_MASKS: {ENABLED: false}
+    ImageStitchingTransform: {ENABLED: false, GRID_MODE: random, NUM_SAMPLES: 3, PROBABILITY: 0.5}
+    SIZE_DIVISIBILITY: 16
+  LMDB_PATH: /instrument/micro_img/users/siyuan/lmdb
+  ROOT: /instrument/micro_img/users/siyuan/dataset_bp
+  TAG: whisker_0115
+  SCENE:
+    MODE: WHITE_LIST
+    BLACK_LIST: []
+    
+    WHITE_LIST: ["whisker"]
+
+Crack:
+  INPUT:
+    DATASET_MAPPER_NAME: SEMSemantic_lmdb
+    FORMAT: RGB
+    SIZE_DIVISIBILITY: 16
+    GET_MULTI_SCALE_MASKS:
+      ENABLED: false
+    DiameterAffineTransform:
+      ENABLED: true
+      DO_FLIP: true
+      DO_ROTATE: true
+      CROP_SIZE: [1024, 1024]
+      
+      DO_RESCALE: true
+      DIAMETER_TARGET: 0
+      RESCALE_RANGE: 0.5
+      FILTER_DIAMETER_RANGE: null
+      DIAMETER_MODE: median
+    CopyPasteTransform:
+      ENABLED: false
+      ENABLEED_IF_OCC_UNDER: 0.3
+      BLEND: true
+      SIGMA: 3
+      PROBABILITY: 0.8
+      PCT_OBJECTS_PASTE: 0.5
+      MAX_PASTE_OBJECTS: null
+      EMPTY_ONLY: true
+    ImageStitchingTransform:
+      ENABLED: false
+      PROBABILITY: 0.5
+      GRID_MODE: random
+      NUM_SAMPLES: 3
+  # ROOT: /instrument/micro_img/projects/uniaims/data/staging_data/reorganized_data/gen10k_exp4k_mix
+  # LMDB_PATH: /instrument/micro_img/projects/uniaims/data/staging_data/lmdb
+  ROOT: "/instrument/micro_img/users/siyuan/dataset"
+    
+  LMDB_PATH: "/instrument/micro_img/users/siyuan/lmdb"
+  TAG: crack
+  SCENE:
+    MODE: ALL
+    WHITE_LIST: []
+    BLACK_LIST: []

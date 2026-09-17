@@ -1,0 +1,5 @@
+#!/bin/bash
+export SHARD=2
+export NUM_SHARDS=8
+export SWANLAB_PROJECT="${SWANLAB_PROJECT:-tide-sampling}"
+exec bash "$(dirname "$0")/../sample_uni_post_zimage.sh" "$@"

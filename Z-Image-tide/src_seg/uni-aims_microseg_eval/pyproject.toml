@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uni_aims_microseg_models"
+version = "0.1.0"
+description = "Models package for Uni-AIMS Microseg Refactor"
+readme = "README.md"
+requires-python = ">=3.8"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "torch",
+    "torchvision",
+    "opencv-python",
+    "timm",
+    "numpy",
+    "transformers",
+    "pycocotools",
+    "scikit-image",
+    "loguru",
+    "fastremap",
+    "scipy",
+    "networkx",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["models*"]
+exclude = ["configs", "datasets", "evaluation", "experiments", "utils", "tests"]

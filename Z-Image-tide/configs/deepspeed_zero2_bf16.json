@@ -1,0 +1,19 @@
+{
+  "bf16": {
+    "enabled": true
+  },
+  "zero_optimization": {
+    "stage": 2,
+    "contiguous_gradients": true,
+    "overlap_comm": true,
+    "reduce_scatter": true,
+    "allgather_partitions": true,
+    "reduce_bucket_size": 200000000,
+    "allgather_bucket_size": 200000000
+  },
+  "zero_allow_untested_optimizer": true,
+  "gradient_accumulation_steps": "auto",
+  "train_micro_batch_size_per_gpu": "auto",
+  "train_batch_size": "auto",
+  "steps_per_print": 1000000
+}

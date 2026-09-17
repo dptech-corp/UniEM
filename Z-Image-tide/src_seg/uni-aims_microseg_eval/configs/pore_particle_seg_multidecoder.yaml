@@ -1,0 +1,124 @@
+DATALOADER: {FILTER_EMPTY_ANNOTATIONS: false, LOAD_TO_MEMORY: true, NUM_WORKERS: 16, PIN_MEMORY: true}
+DATASETS:
+  TEST: [PoreSeg_benchmark, ParticleSeg_benchmark]
+  TRAIN: [PoreSeg_train, ParticleSeg_train]
+EVALUATOR: {OUTPUT_CSV: true, OUTPUT_VIS: true, ROOT: ''}
+LOADER: {JOINT: true, KEY_DATASET: PoreSeg}
+MODEL:
+  BACKBONE:
+    HF_MODEL:
+      KWARGS: {image_size: 1024, patch_size: 16}
+      LOCAL_PATH: /instrument/micro_img/users/xiazhiyi/sem/uni-aims_microseg_refactor/weights/dinov3-vit-b
+      NAME: ''
+      NIN: 3
+      NOUT: 256
+    NAME: hf_model
+  MULTIDECODER:
+    NAME: [pore_decoder]
+    PORE_DECODER:
+      MULTIHEAD:
+        NAME: [pore_head, particle_head]
+        PARTICLE_HEAD:
+          NCHANNELS: [128, 128]
+          PARTICLE_LOSS: {TYPE: BCE, WEIGHT: 1.0}
+        PORE_HEAD:
+          NCHANNELS: [128, 128]
+          PORE_LOSS: {ALPHA: 0.25, GAMMA: 2.0, REDUCTION: mean, TYPE: FocalLoss, WEIGHT: 5.0}
+      NAME: MULTIHEAD_DECODER
+      NECK: {NAME: dpt_neck}
+  NAME: multidecoder_model
+  POSTPROCESSOR:
+    NAME: [prob2mask, semantic2instance, output]
+    PROB2MASK:
+      PRECURSOR: [pore_head]
+      THRESHOLD: [0.5]
+    SEMANTIC2INSTANCE:
+      PRECURSOR: [particle_head]
+      THRESHOLD: [0.5]
+      KEEP_MAIN_PARTICLE: true  # 是否只保留面积最大的连通域作为主颗粒，默认为false，表示保留所有连通域；为true表示只保留最大连通域
+      MIN_SIZE: 5000  # 去除小连通区域，如果KEEP_MAIN_PARTICLE为true，则这个参数无效
+    OUTPUT:
+      PRECURSOR: [pore_head, particle_head, prob2mask, semantic2instance]
+  PREPARE_IMAGE:
+    NORMALIZE: {ENABLED: true, LOWER: 1, UPPER: 99}
+    RGB_TO_GRAY: false
+    SIZE_DIVISIBILITY: 0
+  TILE_PARAMS:
+    TILE_BATCHSIZE: 4
+    TILE_OVERLAP: 0.1
+    TILE_SIZE: 1024
+    TTA: true
+    TTA_DIRECTIVE: []
+  TYPE: TileStitchModel
+  WEIGHTS: /instrument/micro_img/users/xiazhiyi/sem/uni-aims_microseg_refactor/experiments/flow_dep_crack_joint_multidecoder_1024/model_final.pth
+OUTPUT_DIR: ./experiments/poreparticleseg_multidecoder_1024_v2.1
+PARTICLESEG:
+  BENCHMARK_DATA_PATH: /instrument/micro_img/users/liqinglin/data/particle_seg/20260126/split_sets/test_set.json
+  INPUT:
+    AffineTransform:
+      CROP_SIZE: [1024, 1024]
+      DO_FLIP: true
+      DO_RESCALE: true
+      DO_ROTATE: true
+      ENABLED: true
+      RESCALE_RANGE: 0.3
+    DATASET_MAPPER_NAME: ParticleSeg
+    FORMAT: RGB
+    SIZE_DIVISIBILITY: 16
+  ROOT: /instrument/micro_img/users/siyuan/dataset
+  TRAIN_DATA_PATH: /instrument/micro_img/users/liqinglin/data/particle_seg/20260126/split_sets/train_set.json
+PORESEG:
+  BENCHMARK_DATA_PATH: /instrument/micro_img/users/liqinglin/data/pore_seg/20260112/split_sets/test_set.json
+  INPUT:
+    AffineTransform:
+      CROP_SIZE: [1024, 1024]
+      DO_FLIP: true
+      DO_RESCALE: true
+      DO_ROTATE: true
+      ENABLED: true
+      RESCALE_RANGE: 0.3
+    DATASET_MAPPER_NAME: PoreSeg
+    FORMAT: RGB
+    SIZE_DIVISIBILITY: 16
+  ROOT: /instrument/micro_img/users/liqinglin/data/pore_seg/20260112/split_sets
+  TRAIN_DATA_PATH: /instrument/micro_img/users/liqinglin/data/pore_seg/20260112/split_sets/train_set.json
+SOLVER:
+  ADAM_EPS: 1.0e-07
+  AMP: {ENABLED: false}
+  BASE_LR: 0.0001
+  BASE_LR_END: 0.0
+  BIAS_LR_FACTOR: 1.0
+  CHECKPOINT_PERIOD: 60000
+  CLIP_GRADIENTS: {CLIP_TYPE: full_model, CLIP_VALUE: 0.01, ENABLED: true, NORM_TYPE: 2.0}
+  GAMMA: 0.4
+  IMS_PER_BATCH: 1  # 每张卡的batch size，在REFERENCE_WORLD_SIZE为0时，等于总batch size；在REFERENCE_WORLD_SIZE为1时，等于总batch size除以卡数
+  LR_MULTIPLIER: {backbone.model: 0.0, placeholder: 1.0}
+  LR_SCHEDULER_NAME: WarmupMultiStepLR
+  MAX_ITER: 270000
+  MOMENTUM: 0.9
+  NESTEROV: false
+  OPTIMIZER: ADAMW
+  REFERENCE_WORLD_SIZE: 1  # 设置为1表示单卡训练的配置，多卡训练时会自动缩放迭代次数；设置为0表示不自动缩放
+  RESCALE_INTERVAL: false
+  STEPS: [120000, 150000, 180000, 210000, 240000]
+  WARMUP_FACTOR: 0
+  WARMUP_ITERS: 1000
+  WARMUP_METHOD: linear
+  WEIGHT_DECAY: 0.0001
+  WEIGHT_DECAY_BIAS: 0
+  WEIGHT_DECAY_EMBED: 0
+  WEIGHT_DECAY_NORM: 0
+TEST:
+  AUG: {ENABLED: false}
+  AUTOCAST: {ENABLED: false}
+  BATCH_SIZE_TOTAL: 8  # 参数已经弃用，使用SOLVER.IMS_PER_BATCH代替
+  EVAL_PERIOD: 180000
+  EXPECTED_RESULTS: []
+  PRECISE_BN: {ENABLED: false, NUM_ITER: 1}
+TRAIN:
+  BATCH_SIZE_TOTAL: 32  # 参数已经弃用，使用SOLVER.IMS_PER_BATCH代替
+WANDB: 
+  ENABLED: true  # 启用 wandb
+  API_KEY: ./configs/_wandb_api_key.txt  # wandb API 密钥文件路径
+  PROJECT: pore_particle_seg  # wandb 项目名称（根据你的项目修改）
+  NAME: ''  # wandb 运行名称（留空则使用 OUTPUT_DIR 名称）

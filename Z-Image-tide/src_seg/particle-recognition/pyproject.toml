@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uniaims"
+version = "0.1"
+description = "A tool for particle recognition and analysis in microscopy images"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy==1.26.0",
+    "opencv-python",
+    "scipy",
+    "scikit-image",
+    "loguru",
+    "tqdm",
+    "Pillow",
+    "numba",
+    "pandas",
+    "matplotlib",
+    "plotly",
+    "pycocotools",
+    "ultralytics",
+    "pytesseract",
+    "paddlepaddle",
+    "paddleocr",
+    "cellpose",
+    "tifffile",
+    "ncempy==1.10.0",
+    "tabulate",
+    "openpyxl",
+    "shapely",
+    "yacs",
+    "omegaconf",
+    "segmentation-models-pytorch",
+    "faster-coco-eval",
+    "detectron2 @ git+https://bgithub.xyz/facebookresearch/detectron2.git"
+]
+
+[tool.setuptools]
+package-dir = {"uniaims" = "src"}
+packages = ["uniaims"]
+include-package-data = true
+
+
+[tool.setuptools.package-data]
+"uniaims" = ["*.py", "*.json", "*.txt", "*"]  

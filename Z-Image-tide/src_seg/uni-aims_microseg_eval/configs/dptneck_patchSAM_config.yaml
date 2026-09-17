@@ -1,0 +1,246 @@
+OUTPUT_DIR: ./experiments/dptnet_patchSAM_0112
+WANDB:
+  ENABLED: false
+  API_KEY: './configs/_wandb_api_key.txt'
+  PROJECT: ''
+  NAME: ''
+
+MODEL:
+  # WarpModel Type: BaseModel, TileStitchModel or TileStitch2StageModel
+  TYPE: TileStitch2StageModel
+  TILE_PARAMS:
+    TTA: true
+    TTA_DIRECTIVE: [flow_pred] # head output dict key. if directive is true, the flow will be flipped when unaugmented
+    TILE_SIZE: 1024
+    TILE_OVERLAP: 0.1
+    TILE_BATCHSIZE: 4
+  PREPARE_IMAGE:  # 图像预处理配置
+    NORMALIZE:  # 图像归一化
+      ENABLED: True  # 是否启用归一化
+      LOWER: 1 
+      UPPER: 99
+    RGB_TO_GRAY: false
+    SIZE_DIVISIBILITY: 0
+  # Model Architecture
+  NAME: multihead_model
+  WEIGHTS: '/instrument/micro_img/users/tangshi/uniaims_patchSAM/experiments/dptnet_patchSAM_0115_full_pretrain/model_final.pth'
+  # Architecture specific parameters
+  ## Backbone
+  BACKBONE:
+    NAME: hf_model
+    HF_MODEL:
+      NAME: '' # no need when local_path is provided
+      LOCAL_PATH: ./weights/dinov3-vit-b
+      NIN: 3
+      NOUT: 256
+      KWARGS:
+        image_size: 1024
+        patch_size: 16
+      NECK:
+        NAME: dpt_neck
+
+  ## Head
+  MULTIHEAD:
+    ### decoder as well
+    NAME: [patchSAM_head]
+    PATCHSAM_HEAD:
+      # NIN: 256 # using last_feature_dim
+      NCHANNELS: [16, 16] #[256, 256]
+      FLOW_LOSS:
+        TYPE: MSELoss
+        MASK_ON_EMPTY: true
+        WEIGHT: 0.5
+      PROB_LOSS:
+        TYPE: BCEWithLogitsLoss
+        WEIGHT: 1.0
+      CURL_LOSS:
+        TYPE: MSELoss
+        WEIGHT: 0.0
+      OVERLAP_LOSS:
+        TYPE: BCEWithLogitsLoss
+        WEIGHT: 1.0
+  # Postprocessor for evaluation
+  POSTPROCESSOR:
+    NAME: [patchsam_flow2bbox, output]
+    PATCHSAM_FLOW2BBOX:
+      TYPE: "cellpose"
+      PRECURSOR: [patchSAM_head]
+      RESAMPLE: true
+      NITER: 1000
+      CELLPROB_THRESHOLD: 0.0
+      FLOW_THRESHOLD: 0.4
+      INTERP: true
+      MIN_SIZE: 15
+      DILATE_KERNEL_RADIUS: 5
+    OUTPUT: # necessary postprocessor
+      PRECURSOR: [patchsam_flow2bbox] # which result to output
+
+  # For TileStitch2StageModel, only used for inference
+  STAGE2_MODEL:
+    SEGMENTOR:
+      TYPE: 'PromptNucSeg-B'
+      IMG_SIZE: 256
+      PATCH_SIZE: 16
+      MULTIMASK: False
+    DATA:
+      NUM_CLASSES: 1
+    WEIGHTS: '/internfs/tangshi/uniaims_patchSAM/weights/promptnucseg_patchsam_finetuned.pth'
+    STAGE2_POSTPROCESSOR:
+      NAME: [patchsam_pred_combine, output]
+      PATCHSAM_PRED_COMBINE:
+        SAVE_VIS: false # vis method defined in promptnucseg, different colors for cellpose and SAM
+        IOU_THRESHOLD: 0.4 # marginal effect, currently considered useless
+        PRECURSOR: [PromptNucSeg-B]
+      OUTPUT: # necessary postprocessor
+        PRECURSOR: [patchsam_pred_combine] # which result to output
+
+LOADER:
+  JOINT: false
+TEST:
+  EXPECTED_RESULTS: []
+  BATCH_SIZE_TOTAL:  4
+  EVAL_PERIOD: 180000
+  AUTOCAST:
+    ENABLED: false
+  PRECISE_BN:
+    ENABLED: false
+    NUM_ITER: 1
+  AUG:
+    ENABLED: false
+TRAIN:
+  BATCH_SIZE_TOTAL: 4
+SOLVER:
+  IMS_PER_BATCH: 64
+  REFERENCE_WORLD_SIZE: 0
+  # MAX_ITER: 180000
+  # STEPS: [80000, 100000, 120000, 140000, 160000]
+  # CHECKPOINT_PERIOD: 30000
+  MAX_ITER: 40000
+  STEPS: [20000, 30000]
+  CHECKPOINT_PERIOD: 5000
+  OPTIMIZER: ADAMW
+  ADAM_EPS: 1.0e-07
+  MOMENTUM: 0.9
+  NESTEROV: false
+  # BASE_LR: 0.0001
+  BASE_LR: 5.0e-5
+  BIAS_LR_FACTOR: 1.0
+  BASE_LR_END: 0.0
+  # GAMMA: 0.4
+  GAMMA: 0.5
+  LR_SCHEDULER_NAME: WarmupMultiStepLR
+  WARMUP_FACTOR: 0
+  # WARMUP_ITERS: 1000
+  WARMUP_ITERS: 200
+  WARMUP_METHOD: linear
+  LR_MULTIPLIER:
+    #backbone.model: 0.1 # dinov3
+    placeholder: 1.0
+  WEIGHT_DECAY: 0.0001
+  WEIGHT_DECAY_NORM: 0
+  WEIGHT_DECAY_EMBED: 0
+  WEIGHT_DECAY_BIAS: 0
+  CLIP_GRADIENTS:
+    ENABLED: true
+    CLIP_TYPE: full_model
+    CLIP_VALUE: 0.01
+    NORM_TYPE: 2.0
+  AMP:
+    ENABLED: false
+  RESCALE_INTERVAL: false
+DATASETS:
+  TRAIN:
+  - SEMScenario_patchSAM_train_lmdb
+  TEST:
+  - SEMScenario_patchSAM_benchmark_lmdb
+DATALOADER:
+  FILTER_EMPTY_ANNOTATIONS: false
+  NUM_WORKERS: 16
+  PIN_MEMORY: true
+  LOAD_TO_MEMORY: true
+EVALUATOR:
+  ROOT: ''
+  OUTPUT_VIS: true
+  OUTPUT_CSV: true
+SEM_SCENARIO:
+  INPUT:
+    DATASET_MAPPER_NAME: SEMScenario_lmdb_patchSAM
+    FORMAT: RGB
+    SIZE_DIVISIBILITY: 16
+    GET_MULTI_SCALE_MASKS:
+      ENABLED: false
+    DiameterAffineTransform:
+      ENABLED: true
+      DO_FLIP: true
+      DO_ROTATE: true
+      CROP_SIZE:
+      - 1024
+      - 1024
+      DO_RESCALE: true
+      DIAMETER_TARGET: 0
+      RESCALE_RANGE: 0.5
+      FILTER_DIAMETER_RANGE: null
+      DIAMETER_MODE: median
+    CopyPasteTransform:
+      ENABLED: false
+      ENABLEED_IF_OCC_UNDER: 0.3
+      BLEND: true
+      SIGMA: 3
+      PROBABILITY: 0.8
+      PCT_OBJECTS_PASTE: 0.5
+      MAX_PASTE_OBJECTS: null
+      EMPTY_ONLY: true
+    ImageStitchingTransform:
+      ENABLED: false
+      PROBABILITY: 0.5
+      GRID_MODE: random
+      NUM_SAMPLES: 3
+
+  #FLOW_TYPE: "cellpose"
+  DO_NORM: false # to 0-1
+  # ROOT: "/instrument/micro_img/projects/uniaims/data/dvc_data/scenario" # 数据集路径
+  # LMDB_PATH: "/instrument/micro_img/projects/uniaims/data/dvc_data/lmdb" # lmdb 路径，如果该路径下没有对应tag的lmdb，则自动创建db并从数据集路径"ROOT"打包数据，需要一定时间处理和保存
+  # TAG: "tangshi_patchSAM_full_data" # for lmdb version
+  ROOT: "/internfs/tangshi/selected_dataset"
+  LMDB_PATH: "/internfs/tangshi/selected_lmdb"
+  TAG: "categorized"
+  SCENE: #
+    MODE: "BLACK_LIST" # "WHITE_LIST", "BLACK_LIST", "ALL"
+    WHITE_LIST: ["selected_overlap_tangshi"] # 白名单, 带$的自动加载list
+    # BLACK_LIST: ["TEM_严重团聚颗粒", "TEM_分散低信噪比球形小颗粒", "TEM_分散均匀球形颗粒", "TEM_重叠清晰球形颗粒", "TEM_超细团聚载体颗粒", "TEM_团聚载体颗粒"]
+    BLACK_LIST: ["selected_overlap_tangshi", "tem_sim"]
+    public: ["pubdt_cellpose_cell_image", "pubdt_omnipose_worm", "pubdt_TiO2_tem", 
+        "pubdt_NFFA-EUROPE_smooth_film", "pubdt_NFFA-EUROPE_patterned_surface_array", 
+        "pubdt_NFFA-EUROPE_patterned_surface_rings_spiral", "pubdt_bacteria", 
+        "pubdt_NFFA-EUROPE_biological", "pubdt_NFFA-EUROPE_other_film", 
+        "pubdt_NFFA-EUROPE_tips", "pubdt_NFFA-EUROPE_entangled_nanowires", 
+        "pubdt_NFFA-EUROPE_patterned_surface_line_array", "pubdt_NFFA-EUROPE_nanowires_few", 
+        "pubdt_NFFA-EUROPE_patterned_surface_3d_edge_patterned", "pubdt_NFFA-EUROPE_porous_sponge", 
+        "pubdt_NFFA-EUROPE_particle_film", "pubdt_nps", "pubdt_NFFA-EUROPE_pillar",
+        "pubdt_NFFA-EUROPE_particles_small_clusters", "pubdt_NFFA-EUROPE_particles_individal",
+        "pubdt_emps", "pubdt_dynamic_nuclear", "pubdt_NFFA-EUROPE_powder_zoomout", 
+        "pubdt_NFFA-EUROPE_powder_zoomin", "pubdt_NFFA-EUROPE_patterned_surface_3d_line",
+        "pubdt_NFFA-EUROPE_triangular_pillar", "pubdt_TiO2_sem", "pubdt_cellpose_其他",
+        "pubdt_NFFA-EUROPE_particles_dispersed", "pubdt_NFFA-EUROPE_aligned_fibres",
+        "pubdt_nanowire-seg", "pubdt_LPBF", "pubdt_NFFA-EUROPE_MEMS_devices_and_electrodes",
+        "pubdt_NFFA-EUROPE_particles_other_shape", "pubdt_omnipose_bact"]
+    scenario: ["s_多面体", "s_ebsd_IPF_FCC多晶亚晶结构", "s_qzl_sem_y2o3", "s_磁性材料", "s_碳管",
+        "s_单个纳米碳管", "s_qzl_sem_wo3_20kx", "s_qzl_sem_wo3_500x", "s_om_铁硫化合物_密集模糊",
+        "s_负极杂质纤维线", "s_ebsd_IPF_FCC多晶晶粒取向", "s_细胞荧光染色", "s_om_铁硫化合物_分散",
+        "s_sn球", "s_镍合金", "s_qzl_sem_wo3_颗粒"]
+    TEM: ["TEM_分散均匀球形颗粒", "TEM_严重团聚颗粒", "TEM_超细团聚载体颗粒", "TEM_团聚载体颗粒",
+        "TEM_分散低信噪比球形小颗粒", "TEM_重叠清晰球形颗粒"]
+    aigc: ["aigc_ebsd", "aigc_磁性材料"]
+    app: ["app_分散水滴", "app_光斑", "app_催化剂", "app_截面",
+        "app_others", "app_颗粒", "app_光镜"]
+    other: ["铜网", "磷酸铁锂_二次电子_截面", "均匀球形", "正极_一次颗粒_片状", "合金_硬质合金截面",
+        "纳米金刚石", "正极_团聚_不规则_大颗粒", "正极_类球形", "负极_石墨_层状", "ebsd_晶粒",
+        "花粉粒", "单根纳米管", "椭球_团聚", "正极_单晶_堆叠颗粒", "多边形", "规则排列均匀颗粒",
+        "不均匀球形", "正极_单晶颗粒", "小颗粒附着", "片状", "铺展_长方形", "雄蕊细胞", "交叉纤维管",
+        "分子筛_立方体", "磷酸铁锂_背散射", "负极_石墨_球状", "纳米颗粒_多面体", "负极_均一锂",
+        "负极_石墨", "正极_一次颗粒_颗粒形", "负极_石墨_截面", "锥体", "黑洞", "堆叠_孔洞",
+        "负极_锂枝晶", "分子筛", "孔隙", "交叉纳米线", "隔膜_孔隙", "颗粒覆盖", "长方体",
+        "负极_金属锂小球", "铺展_二维晶粒", "合金_堆叠均匀球形颗粒", "催化剂_微通道", "硅藻壳",
+        "正极_一次颗粒_条形", "多层截面", "疏松球状颗粒", "磷酸铁锂_背散射_截面", "正极_钴酸锂_截面",
+        "正极_团聚_类球形颗粒", "铺展_立体晶粒", "堆叠条形", "磷酸铁锂_二次电子", "正极_极片_截面",
+        "正极_团聚_不规则_小颗粒"]

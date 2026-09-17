@@ -1,0 +1,12 @@
+# Train/val/test sets as 1) dir: path/to/imgs, 2) file: path/to/imgs.txt, or 3) list: [path/to/imgs1, path/to/imgs2, ..]
+path: /vepfs/fs_users/haoyitao/projects/02_SEM/dataset/scalebar_recognization/yolo-generated-hard-colorized_fine # dataset root dir
+train: images/train
+val: images/val
+
+names:
+  0: scale_bar_dist_line
+  1: scale_bar_line_seg
+  2: scale_bar_list
+  3: scale_bar_rect
+  4: res_text
+  5: text

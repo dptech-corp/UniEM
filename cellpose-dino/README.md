@@ -1,8 +1,8 @@
 # Cellpose-DINO
 
 DINOv3 encoder with the Cellpose-SAM prediction architecture. Dataset loading,
-LMDB preparation, flow/probability losses, training, tiled inference and
-Cellpose flow-to-mask post-processing are copied from cellpose-vit-public.
+flow/probability prediction, tiled inference and Cellpose flow-to-mask
+post-processing are adapted from cellpose-vit-public.
 
 ## Architecture
 
@@ -18,9 +18,7 @@ image
 ~~~
 
 There is no DPT/UPerNet neck, SAM prompt encoder, SAM mask decoder, or separate
-flow/probability head in the active model. During training, rdrop skips whole
-transformer blocks per sample with probability increasing linearly from 0 to
-model.rdrop (default 0.4); it is disabled automatically for evaluation.
+flow/probability head in the active model.
 
 The readout follows Cellpose-SAM: flow and probability are predicted jointly at
 the patch-token grid, and a fixed one-hot transposed convolution rearranges
@@ -44,7 +42,7 @@ config.json and model weights.
 The pretrained DINOv3 16x16 convolution kernel is always retained.
 
 - patch_size: 16 uses stride 16 and no padding. This is the default for 1024
-  training tiles and keeps attention memory manageable.
+  tiles and keeps attention memory manageable.
 - patch_size: 8 uses stride 8 and padding 4, creating overlapping patches. This
   follows the official CPDINO adaptation more closely. Use a smaller tile such
   as 384 because global attention at 1024 with stride 8 is generally too large.
@@ -63,21 +61,11 @@ export PYTHONPATH=.
 The repository pins transformers 4.57.1. Use a compatible release containing
 DINOv3 ViT support.
 
-## Data preparation
-
-Input annotations use the same LabelMe-to-LMDB workflow as the source project:
-
-~~~
-python scripts/create_lmdb.py   --root /path/to/labelme_dataset   --tag your_tag   --stage train
-~~~
-
-Set dataset.train_lmdb_paths in the YAML to the generated train.lmdb.
-
 ## Configuration
 
 Available configurations:
 
-- configs/train_dinov3_cellpose_1024.yaml: copied 1024 pipeline, stride 16.
+- configs/train_dinov3_cellpose_1024.yaml: 1024 pipeline, stride 16.
 - configs/train_dinov3_cellpose_384_ps8.yaml: CPDINO-style overlapping stride 8.
 
 Select another backbone by changing only model.variant and pretrained_path:
@@ -88,8 +76,6 @@ model:
   pretrained_path: /path/to/facebook_dinov3_vitl16
   image_size: 1024
   patch_size: 16
-  rdrop: 0.4
-  freeze_backbone: false
   backbone_kwargs:
     local_files_only: true
 ~~~
@@ -106,52 +92,9 @@ inference:
   tile_size: 384
 ~~~
 
-## Training
+## Checkpoints
 
-### Trisol
-
-Use scripts/submit_trisol.sh to configure GPU count, global batch size, input
-size, patch stride and DINOv3 variant without editing the YAML:
-
-~~~
-JOB_NAME=cellpose-dino-vitb-512 \
-TEAM=<team> CLUSTER=<cluster> GPU_MODEL=A100 \
-IMAGE_REF=<catalog-image-full-path> \
-BASE_MODEL=<dinov3-vitb-model>:<version-code> \
-DATASETS=<lmdb-a>:<version-code>,<lmdb-b>:<version-code> \
-GPU_COUNT=8 TOTAL_BATCH_SIZE=128 IMAGE_SIZE=512 PATCH_SIZE=8 BACKBONE=vitb \
-bash scripts/submit_trisol.sh
-~~~
-
-Each dataset is mounted in declaration order as ds-0, ds-1, and so on.
-The submitter passes the resulting mount paths as a JSON list to
-dataset.train_lmdb_paths. The legacy singular DATASET variable remains
-available for one LMDB.
-
-Run with DRY_RUN=1 to print the complete Trisol command without submitting.
-The uploaded BASE_MODEL must match BACKBONE: use the corresponding DINOv3
-S/B/L/H Hugging Face directory. Run scripts/submit_trisol.sh --help for all
-resource, resume and training options.
-
-Single GPU:
-
-~~~
-CUDA_VISIBLE_DEVICES=0 python scripts/train.py   --config configs/train_dinov3_cellpose_1024.yaml
-~~~
-
-DDP:
-
-~~~
-NUM_GPUS=4 bash scripts/train_ddp.sh   configs/train_dinov3_cellpose_1024.yaml
-~~~
-
-Resume:
-
-~~~
-python scripts/train.py   --config configs/train_dinov3_cellpose_1024.yaml   --resume experiments/dinov3_vitb_cellpose_1024/checkpoint-30000
-~~~
-
-Checkpoints use the Trisol-discoverable Hugging Face directory layout:
+Checkpoints use the Hugging Face directory layout:
 
 ~~~
 checkpoint-30000/
@@ -162,10 +105,9 @@ checkpoint-30000/
   config.yaml
 ~~~
 
-Pass either a specific checkpoint directory or its output parent to
---resume; when a parent is given, the highest numbered complete checkpoint is
-selected. Inference accepts the same directory format. Legacy .pth
-checkpoints remain readable.
+Inference accepts either a specific checkpoint directory or its output parent;
+when a parent is given, the highest numbered complete checkpoint is selected.
+Legacy .pth checkpoints remain readable.
 
 ## Inference
 
@@ -173,12 +115,12 @@ checkpoints remain readable.
 python scripts/infer.py   --config configs/train_dinov3_cellpose_1024.yaml   --checkpoint /path/to/checkpoint-30000   --input /path/to/image_or_folder   --output /path/to/masks   --device cuda
 ~~~
 
-Large images use the copied overlapping-tile inference and are converted to
+Large images use overlapping-tile inference and are converted to
 instance masks only after stitched flow/probability maps are produced.
 
 ## LMDB evaluation
 
-The evaluation pipeline is ported from cellpose-vit and runs full-resolution
+The evaluation pipeline runs full-resolution
 inference on `dataset.eval_lmdb_path`. It reports per-image, per-scene and
 overall AP/PQ at IoU thresholds 0.5, 0.7 and 0.9. Evaluation enables
 Cellpose-style flip TTA by default; set `inference.tta: false` to disable it.
@@ -207,10 +149,6 @@ torchrun --standalone --nproc_per_node=4 scripts/eval_lmdb.py \
 ~~~
 
 `--nproc_per_node` must not exceed the number of GPUs in `CUDA_VISIBLE_DEVICES`.
-
-Training also runs the same evaluation automatically when `train.eval_period` is
-greater than zero. Set `dataset.eval_lmdb_path`; DDP shards evaluation across
-ranks by default, or set `train.eval_on_main_only: true` to use rank 0 only.
 
 ## Architecture smoke test
 

@@ -18,7 +18,7 @@ test_controlnet_sdxl_scenarios_lora_1230.py    训练后快速验证采样
 scripts/                                       训练 / 测试 .sh（含历史变体）
 utils/                                         attention 控制、prompt 解析等工具（含 RD 权重）
 select_subset/                                 训练数据子集筛选 notebook
-pipeline/                                      ★ 推理流水线编排脚本（见下）
+pipeline/                                      ★ 推理流水线（编排 .sh + 各步骤实际执行的 .py）
 ```
 
 ## 环境配置
@@ -28,10 +28,17 @@ conda create -n controlnet python=3.10 -y
 conda activate controlnet
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 pip install diffusers accelerate transformers peft datasets compel \
-            safetensors xformers bitsandbytes pypinyin matplotlib
+            safetensors xformers bitsandbytes pypinyin matplotlib \
+            lmdb opencv-python albumentations
 ```
 
 未锁定版本，以实际运行环境为准（训练用 `--use_8bit_adam` + xformers + fp16）。
+
+推理第 2 步（flowmap → JSON）另需 detectron2 环境和 uniaims 包：
+
+```bash
+pip install -e ../Z-Image-tide/src_seg/particle-recognition   # uniaims 包（本仓库自带副本）
+```
 
 ## 权重准备
 
@@ -79,17 +86,17 @@ bash pipeline/3_flowmap_to_json_distributed.sh   # 2. flowmap → 实例分割 J
 bash pipeline/4_json_to_img_contolnet_0.sh       # 3. ControlNet 条件生成最终图像
 ```
 
-注意各步骤的代码依赖分布在不同仓库：
+三个编排脚本 + 实际执行的 Python 代码都在 `pipeline/` 内：
 
-1. **生成 flowmap**（`2_generate_flowmap.sh`）：实际执行的是 flow_map 仓库的
-   `test_flow_map_yiming.py`（`diffusers-exp/flow_map/flow_lora/...`），**不在本仓库**；
-   输入为训练/目标 jsonl，输出 flowmap 图。
-2. **flowmap 转 JSON**（`3_flowmap_to_json_distributed.sh`）：调用
-   [particle-recognition](../) 仓库的 `tools/infer_distributed.py`（detectron2 环境），
-   对 flowmap 做实例分割，输出 LabelMe 格式 JSON。
-3. **ControlNet 推理**（`4_json_to_img_contolnet_0.sh`）：本仓库
-   `test_controlnet_with_genmask_260113.py`，加载 SDXL base + VAE + ControlNet checkpoint
-   + 图像 LoRA，以 JSON/flowmap 为条件批量生成（`accelerate launch --num_processes=N` 多卡）。
+1. **生成 flowmap**（`2_generate_flowmap.sh` → `pipeline/test_flow_map_yiming.py`）：
+   加载 SDXL + flowmap LoRA，按训练/目标 jsonl 批量生成 flowmap 结构图
+   （`accelerate launch --num_processes=N` 多卡）。代码自包含，仅依赖第三方库。
+2. **flowmap 转 JSON**（`3_flowmap_to_json_distributed.sh` → `pipeline/infer_distributed.py`）：
+   对 flowmap 做实例分割，输出 LabelMe 格式 JSON。依赖 uniaims 包
+   （`pip install -e ../Z-Image-tide/src_seg/particle-recognition`）+ detectron2 环境。
+3. **ControlNet 推理**（`4_json_to_img_contolnet_0.sh` → 仓库根目录
+   `test_controlnet_with_genmask_260113.py`）：加载 SDXL base + VAE + ControlNet
+   checkpoint + 图像 LoRA，以 JSON/flowmap 为条件批量生成最终图像。
 
 ## 注意事项
 

@@ -1,6 +1,6 @@
-# source activate 
-# conda activate /instrument/micro_img/users/siyuan/conda_env/torch22
-cd /instrument/micro_img/users/siyuan/particle-recognition/tools
+# 需要先安装 uniaims 包（detectron2 环境）：
+#   pip install -e ../../Z-Image-tide/src_seg/particle-recognition
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
 export FLOWLORA_NAME="sdxl_lora_flowmap_v3_detailed_round2"
 

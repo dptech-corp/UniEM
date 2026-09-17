@@ -1,7 +1,4 @@
-# source activate
-# conda config --add envs_dirs /internfs/yiming/envs/
-# conda activate styleshot
-cd /instrument/micro_img/users/wn/code/characterization/dataset-generation/diffusers-exp/flow_map/flow_lora/exp_results/20260113_gen_flowmap/
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
 export NUMS=10000
 

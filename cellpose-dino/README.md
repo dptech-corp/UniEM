@@ -109,6 +109,25 @@ Inference accepts either a specific checkpoint directory or its output parent;
 when a parent is given, the highest numbered complete checkpoint is selected.
 Legacy .pth checkpoints remain readable.
 
+## Pretrained SEM checkpoint (Hugging Face)
+
+A vitl / 1024 / patch-8 checkpoint fine-tuned on SEM data is hosted at
+[homura12138/cellpose-dino-vitl1024-sem](https://huggingface.co/homura12138/cellpose-dino-vitl1024-sem):
+
+~~~
+hf download homura12138/cellpose-dino-vitl1024-sem --local-dir ./weights/cellpose-dino-vitl1024-sem
+python scripts/infer.py \
+  --config ./weights/cellpose-dino-vitl1024-sem/config.yaml \
+  --checkpoint ./weights/cellpose-dino-vitl1024-sem \
+  --input /path/to/image_or_folder --output /path/to/masks --device cuda
+~~~
+
+The bundled config.yaml points model.pretrained_path at
+facebook/dinov3-vitl16-pretrain-lvd1689m (gated — accept Meta's license first)
+with local_files_only: false, so the backbone is fetched automatically on
+first use. To run fully offline, download that DINOv3 repo and set
+pretrained_path to the local directory.
+
 ## Inference
 
 ~~~

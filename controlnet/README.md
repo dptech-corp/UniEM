@@ -46,16 +46,19 @@ pip install diffusers accelerate transformers peft datasets compel \
 | SDXL base 底座 | [stabilityai/stable-diffusion-xl-base-1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) |
 | SDXL VAE (fp16-fix) | [madebyollin/sdxl-vae-fp16-fix](https://huggingface.co/madebyollin/sdxl-vae-fp16-fix) |
 
-本项目自训权重（**将上传至 HuggingFace，链接稍后更新**）：
+本项目自训权重托管在 [homura12138/sdxl-controlnet-sem](https://huggingface.co/homura12138/sdxl-controlnet-sem)：
 
-| 权重 | 说明 |
-| --- | --- |
-| ControlNet checkpoint | `xl-260314_detailed_v3_round2`（详细描述 prompt 版）/ `xl-260314_tag_v3_round2`（tag 版） |
-| SDXL 图像 LoRA | 生成图像风格 / 域适配 LoRA |
-| flowmap LoRA | 推理第 1 步生成 flowmap 用 |
-| cellpose-dino 分割 checkpoint | 推理第 2 步 flowmap → JSON 用（见 [cellpose-dino](../cellpose-dino)） |
+| 权重 | repo 内路径 | 说明 |
+| --- | --- | --- |
+| ControlNet checkpoint | `controlnet/` | `xl-260314_detailed_v3_round2`（详细描述 prompt 版） |
+| SDXL 图像 LoRA | `lora_image/` | 生成图像风格 / 域适配 LoRA（推理第 3 步） |
+| flowmap LoRA | `lora_flowmap/` | 推理第 1 步生成 flowmap 用 |
 
-> TODO: 自训权重 HF 链接 —— 待上传后补充。
+```bash
+hf download homura12138/sdxl-controlnet-sem --local-dir ./weights/sdxl-controlnet-sem
+```
+
+分割 checkpoint 在另一个 repo：[homura12138/cellpose-dino-vitl1024-sem](https://huggingface.co/homura12138/cellpose-dino-vitl1024-sem)（推理第 2 步 flowmap → JSON 用，见 [cellpose-dino](../cellpose-dino)）。
 
 ## 训练
 
@@ -99,6 +102,7 @@ bash pipeline/4_json_to_img_contolnet_0.sh       # 3. ControlNet 条件生成最
 
 ## 注意事项
 
+- 从 HuggingFace 下载的自训权重通过环境变量接入流水线：第 1 步 `LORA_DIR` 指向 `sdxl-controlnet-sem/lora_flowmap`；第 2 步 `CELLPOSE_CONFIG` / `CELLPOSE_CHECKPOINT` 指向 `cellpose-dino-vitl1024-sem` 的 config.yaml 与目录；第 3 步 `LORA_DIR` 指向 `lora_image`，ControlNet 路径指向 `controlnet/` 目录的上一级（`--controlnet_name` 为目录名）。
 - 所有 `.sh` 里的路径（模型、数据、输出）都是硬编码绝对路径，迁移环境时**逐个核对替换**。
 - `pipeline/` 脚本默认输出到 `yiming/pipeline/{flowmap_out,json_out,controlnet_out}`，请改成自己的输出目录。
 - `utils/weights/rd*-uni.pth` 是 utils 依赖的小权重，已随仓库提供。

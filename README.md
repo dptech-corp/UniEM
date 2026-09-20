@@ -1,9 +1,5 @@
 # uni-em
 
-<p align="center">
-  <img src="assets/teaser.png" height="120" alt="Uni-AIMS logo"/>
-</p>
-
 Synthetic data generation and segmentation for microscopy / electron-microscopy
 (SEM) images. The repository contains two complementary generative pipelines
 that synthesize paired "image + annotation" training data, and one instance
@@ -110,6 +106,21 @@ python scripts/infer.py \
   --output /path/to/masks \
   --device cuda
 ```
+
+## The Uni-AIMS product
+
+<p align="center">
+  <img src="assets/teaser.png" height="140" alt="Uni-AIMS logo"/>
+</p>
+
+Built on the research behind this repository, we also offer a mature product —
+[Uni-AIMS](https://www.bohrium.com/apps/uni-aims). Beyond instance recognition
+on electron micrographs, it provides automated statistics and comparative
+insights over multi-dimensional metrics and features — for example crystal
+growth-direction calculation, pore/defect analysis, crystal orientation, fiber
+diameter and orientation, and more.
+
+Try it out: **https://www.bohrium.com/apps/uni-aims** — feedback is welcome!
 
 ## License
 

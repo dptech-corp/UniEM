@@ -1,10 +1,22 @@
 # uni-em
 
+<p align="center">
+  <img src="assets/teaser.png" height="120" alt="Uni-AIMS logo"/>
+</p>
+
 Synthetic data generation and segmentation for microscopy / electron-microscopy
 (SEM) images. The repository contains two complementary generative pipelines
 that synthesize paired "image + annotation" training data, and one instance
 segmentation model that both produces conditioning annotations for the
 pipelines and closes the quality-evaluation loop.
+
+<p align="center">
+  <img src="assets/1.png" width="90%" alt="SEM instance segmentation results"/>
+</p>
+
+<p align="center">
+  <img src="assets/2.jpg" width="80%" alt="Supported EM analysis tasks: particle, pore, crack, whisker, agglomerate, crystal orientation, fiber diameter"/>
+</p>
 
 ## Components
 

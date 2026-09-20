@@ -7,11 +7,11 @@ segmentation model that both produces conditioning annotations for the
 pipelines and closes the quality-evaluation loop.
 
 <p align="center">
-  <img src="assets/1.png" width="90%" alt="SEM instance segmentation results"/>
+  <img src="assets/gen_grid.jpg" width="90%" alt="Synthetic SEM images from our generative pipelines"/>
 </p>
 
 <p align="center">
-  <img src="assets/2.jpg" width="80%" alt="Supported EM analysis tasks: particle, pore, crack, whisker, agglomerate, crystal orientation, fiber diameter"/>
+  <img src="assets/1.png" width="90%" alt="SEM instance segmentation results"/>
 </p>
 
 ## Components
@@ -119,6 +119,10 @@ on electron micrographs, it provides automated statistics and comparative
 insights over multi-dimensional metrics and features — for example crystal
 growth-direction calculation, pore/defect analysis, crystal orientation, fiber
 diameter and orientation, and more.
+
+<p align="center">
+  <img src="assets/2.jpg" width="80%" alt="Uni-AIMS supported EM analysis tasks: particle, pore, crack, whisker, agglomerate, crystal orientation, fiber diameter"/>
+</p>
 
 Try it out: **https://www.bohrium.com/apps/uni-aims** — feedback is welcome!
 

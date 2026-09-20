@@ -53,12 +53,63 @@ the merged synthetic SEM image/annotation dataset produced by these pipelines.
 
 ## Quick start
 
-Each component is self-contained with its own environment, weights section and
-inference demo — start from its README:
+Each component is self-contained with its own environment — see its README for
+setup details and full documentation. Below is the minimal inference demo for
+each, including the weight downloads (for networks in China, prefix with
+`export HF_ENDPOINT=https://hf-mirror.com`).
 
-- Text-prompt → image + depth + mask in one pass: [Z-Image-tide/README.md](Z-Image-tide/README.md)
-- Three-step controllable pipeline (flowmap → JSON → image): [controlnet/README.md](controlnet/README.md)
-- Instance segmentation on SEM images: [cellpose-dino/README.md](cellpose-dino/README.md)
+### 1. Z-Image-tide — prompt → image + depth + mask
+
+```bash
+cd Z-Image-tide
+hf download homura12138/zimage-tide-sem --local-dir ./weights/zimage-tide-sem
+hf download Tongyi-MAI/Z-Image --local-dir ./weights/Z-Image
+
+# prompts.jsonl: one {"file_name": ..., "structural_prompt_gpt": ...} per line
+MODEL_PATH=./weights/Z-Image \
+TIDE_CHECKPOINT=./weights/zimage-tide-sem/tide_checkpoint \
+PRETRAINED_LORA_PATH=./weights/zimage-tide-sem/lora_t2i \
+MINI_TRANSFORMER_PATH=./weights/zimage-tide-sem/mini_transformer \
+JSONL_PATH=/path/to/prompts.jsonl \
+DATA_ROOT=/path/to/images \
+MAX_PROMPTS=4 SAMPLES_PER_PROMPT=1 \
+bash scripts/sample/sample_uni_post_zimage.sh
+```
+
+### 2. controlnet — flowmap → JSON → image (three steps)
+
+```bash
+cd controlnet
+hf download homura12138/sdxl-controlnet-sem --local-dir ./weights/sdxl-controlnet-sem
+hf download homura12138/cellpose-dino-vitl1024-sem --local-dir ./weights/cellpose-dino-vitl1024-sem
+hf download stabilityai/stable-diffusion-xl-base-1.0 --local-dir ./weights/sdxl-base
+hf download madebyollin/sdxl-vae-fp16-fix --local-dir ./weights/sdxl-vae
+
+# Edit the hard-coded paths at the top of each script first
+# (MODEL_NAME/VAE_PATH/LORA_DIR/CONTROLNET_NAME/INPUT_DIR/OUTPUT_DIR/META_DIR), then:
+bash pipeline/2_generate_flowmap.sh              # step 1: SDXL + lora_flowmap → structural maps
+CELLPOSE_CONFIG=./weights/cellpose-dino-vitl1024-sem/config.yaml \
+CELLPOSE_CHECKPOINT=./weights/cellpose-dino-vitl1024-sem \
+bash pipeline/3_flowmap_to_json_distributed.sh   # step 2: cellpose-dino → instance JSON
+bash pipeline/4_json_to_img_contolnet_0.sh       # step 3: ControlNet + lora_image → final images
+```
+
+### 3. cellpose-dino — instance segmentation
+
+```bash
+cd cellpose-dino
+hf download homura12138/cellpose-dino-vitl1024-sem --local-dir ./weights/cellpose-dino-vitl1024-sem
+# the DINOv3 backbone is gated — accept the license at
+# https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m and `hf auth login` first
+
+export PYTHONPATH=.
+python scripts/infer.py \
+  --config ./weights/cellpose-dino-vitl1024-sem/config.yaml \
+  --checkpoint ./weights/cellpose-dino-vitl1024-sem \
+  --input /path/to/image_or_folder \
+  --output /path/to/masks \
+  --device cuda
+```
 
 ## License
 

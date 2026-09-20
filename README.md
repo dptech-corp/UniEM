@@ -7,11 +7,13 @@ segmentation model that both produces conditioning annotations for the
 pipelines and closes the quality-evaluation loop.
 
 <p align="center">
-  <img src="assets/gen_grid.jpg" width="90%" alt="Synthetic SEM images from our generative pipelines"/>
+  <img src="assets/gen_grid.jpg" width="90%" alt="Synthetic SEM images from our generative pipelines"/><br/>
+  <i><b>Generation</b> — synthetic SEM images produced by our generative pipelines (Z-Image-tide / controlnet)</i>
 </p>
 
 <p align="center">
-  <img src="assets/1.png" width="90%" alt="SEM instance segmentation results"/>
+  <img src="assets/1.png" width="90%" alt="SEM instance segmentation results"/><br/>
+  <i><b>Segmentation</b> — instance segmentation results from cellpose-dino</i>
 </p>
 
 ## Components

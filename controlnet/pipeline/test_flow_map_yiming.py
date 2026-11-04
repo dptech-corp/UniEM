@@ -1,7 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import cv2
-from diffusers import DiffusionPipeline, AutoPipelineForText2Image, DPMSolverMultistepScheduler
+from diffusers import AutoencoderKL, DiffusionPipeline, AutoPipelineForText2Image, DPMSolverMultistepScheduler
 import csv
 import torch
 from accelerate import Accelerator
@@ -14,6 +14,10 @@ from tqdm import tqdm
 from torch.utils.data import DataLoader, Dataset
 
 import argparse
+from pathlib import Path
+from paths import image_category, relative_image_path
+
+_COMPONENT_ROOT = Path(__file__).resolve().parents[1]
 import numpy as np
 from PIL import Image
 from compel import CompelForSDXL
@@ -33,25 +37,25 @@ def parse_args():
     parser.add_argument(
         "--pretrained_model_name_or_path",
         type=str,
-        default="/instrument/micro_img/users/wn/checkpoint/sdxl",
+        default=str(_COMPONENT_ROOT / "weights/sdxl-base"),
         help="pretrained model path",
     )
     parser.add_argument(
         "--prompt_format",
         type=str,
-        default="detailed_caption",
-        help="detailed_caption or tag_prompt",
+        default="text",
+        help="JSONL prompt field (default: text)",
     )
     parser.add_argument('--output_path', type=str, default="./outputs")
     parser.add_argument(
         "--lora_model_id", type=str,
-        default='/instrument/micro_img/users/wn/code/characterization/dataset-generation/diffusers-exp/flow_map/flow_lora/exp_results/20260113_gen_flowmap/sdxl_lora_flowmap_p512_v1_detailed_caption/',
+        default=str(_COMPONENT_ROOT / "weights/sdxl-controlnet-sem/lora_flowmap"),
         help="ziplora path"
     )
     parser.add_argument(
         "--subset_metadata_root",
         type=str,
-        default="/instrument/micro_img/users/wn/code/characterization/dataset-generation/diffusers-exp/flow_map/flow_lora/exp_results/0710_img_SD_prompt/sd_prompt_gemini_v3.jsonl",
+        required=True,
         help=(
             "--metadata_root saves the relative path of each images and prompts"
         ),
@@ -59,7 +63,7 @@ def parse_args():
     parser.add_argument(
         "--train_metadata_root",
         type=str,
-        default='/instrument/micro_img/users/wn/code/characterization/Uni-EM/cleaning_data/Data_Flywheel/20260105/for_generation/baseline/g3_flowmap_uniset_v1.jsonl',
+        default=None,
         help=(
             "--metadata_root saves the relative path of each images and prompts"
         ),
@@ -70,6 +74,9 @@ def parse_args():
         default=100,
         help=("The nums of generated images."),
     )
+    parser.add_argument("--pretrained_vae_model_name_or_path", default=None)
+    parser.add_argument("--train_data_dir", default="", help="Root for absolute metadata image paths.")
+    parser.add_argument("--batch_size", type=int, default=1)
     return parser.parse_args()
 
 
@@ -83,23 +90,18 @@ class PromptDataset(Dataset):
 
     def __getitem__(self, idx):
         item = self.metadata[idx]
-        if args.prompt_format == 'detailed_caption':
-            return {
-                'text': item['detailed_caption'],
-                'file_name': item['images']
-            }
-        else:
-            return {
-                'text': item['tag_prompt'],
-                'file_name': item['images']
-            }
+        return {"text": item["text"], "file_name": item["file_name"]}
+
 args = parse_args()
+if args.nums < 1 or args.batch_size < 1:
+    raise ValueError("--nums and --batch_size must be positive.")
 #### 收集正式subset的相关信息
 metadata_root = args.subset_metadata_root
 metadata = []
 with open(metadata_root, 'r') as f:
     for line in f:
-        metadata.append(json.loads(line))
+        if line.strip():
+            metadata.append(json.loads(line))
 
 gt_names = []
 gt_prompts = []
@@ -107,13 +109,13 @@ gen_names = []
 scenarios = {}
 prompt_scenarios = {}
 for item in metadata:
-    name = item["file_name"]
+    name = relative_image_path(item["file_name"], args.train_data_dir)
     prompt = item["text"]
     gt_names.append(name)
     gt_prompts.append(prompt)
     # gen_names.append([name.replace(".png",f"_{i}.png").replace(gt_root, gen_root) for i in range(1)])
 
-    cls = name.split('/')[0]
+    cls = image_category(name)
     if cls not in scenarios.keys():
         scenarios[cls] = []
         prompt_scenarios[cls] = []
@@ -122,22 +124,26 @@ for item in metadata:
 
 #### 从当前prompt中随机采样
 prompt_soup = []
-with open(args.train_metadata_root, 'r', encoding='utf-8') as f:
+with open(args.train_metadata_root or args.subset_metadata_root, 'r', encoding='utf-8') as f:
     for line in f:
-        data = json.loads(line.strip())
-        cls_name = data['images'].split('data_v1_all_remove_bar/')[-1].split('/')[0]
-        if cls_name in scenarios.keys():
-            # tmp = {}
-            # tmp['file_name'] = data['file_name']
-            # tmp['text'] = data['text_detail_prompt']
-            prompt_soup.append(data)
+        if not line.strip():
+            continue
+        data = json.loads(line)
+        name = relative_image_path(data.get('images') or data['file_name'], args.train_data_dir)
+        if image_category(name) in scenarios:
+            prompt = data.get(args.prompt_format) or data.get('text')
+            if not isinstance(prompt, str) or not prompt.strip():
+                raise ValueError("Missing prompt field {} (or text) for {}".format(args.prompt_format, name))
+            prompt_soup.append({'file_name': name, 'text': prompt})
+if not prompt_soup:
+    raise ValueError("No prompts match the target metadata categories; check DATA_DIR and metadata paths.")
 ####
 
 # -------- Initialize Accelerator -------- #
 accelerator = Accelerator(mixed_precision="fp16")
 
 check_num = 10000
-batch_size = 6
+batch_size = args.batch_size
 dataset = PromptDataset(prompt_soup)
 
 num_images_per_prompt = int(np.ceil(args.nums / len(prompt_soup)))
@@ -146,11 +152,16 @@ dataloader = accelerator.prepare(dataloader)
 
 
 
-pipeline = AutoPipelineForText2Image.from_pretrained(args.pretrained_model_name_or_path,torch_dtype=torch.float16).to("cuda")
+pipeline_options = {"torch_dtype": torch.float16}
+if args.pretrained_vae_model_name_or_path:
+    pipeline_options["vae"] = AutoencoderKL.from_pretrained(
+        args.pretrained_vae_model_name_or_path, torch_dtype=torch.float16
+    )
+pipeline = AutoPipelineForText2Image.from_pretrained(args.pretrained_model_name_or_path, **pipeline_options)
 pipeline.to(accelerator.device)
 ########################
 # checkpoint_path = args.lora_model_id
-checkpoint_path = os.path.join(args.lora_model_id, f"checkpoint-{check_num}") if check_num == 'latest' else args.lora_model_id
+checkpoint_path = args.lora_model_id
 # save_path = os.path.join(checkpoint_path, 'final_iter_vis')
 
 save_root = args.output_path
@@ -172,12 +183,12 @@ with torch.no_grad():
                         num_images_per_prompt=num_images_per_prompt).images
         
         for i, file_name in enumerate(file_names):
-                save_path = os.path.join(save_root, '/'.join(file_name.split('/')[-4:]))
+                save_path = os.path.join(save_root, file_name)
                 print(save_path)
                 os.makedirs(os.path.dirname(save_path), exist_ok=True)
                 for j in range(num_images_per_prompt):
                     img = images_batch[i * num_images_per_prompt + j]
-                    img.save(save_path.replace('.png', f'_{j}.png'))
+                    img.save(str(Path(save_path).with_name(Path(save_path).stem + f"_{j}.png")))
 
 
 

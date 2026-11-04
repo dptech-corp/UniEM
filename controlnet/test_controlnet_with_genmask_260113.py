@@ -1,3 +1,8 @@
+from pathlib import Path
+from pipeline.paths import image_category, relative_image_path
+
+_COMPONENT_ROOT = Path(__file__).resolve().parent
+
 import torch, os,argparse, random
 import numpy as np
 from PIL import Image
@@ -15,7 +20,7 @@ import xmlrpc
 from tqdm import tqdm
 import matplotlib.pyplot as pyplot
 
-from diffusers import StableDiffusionXLControlNetPipeline, ControlNetModel, UniPCMultistepScheduler
+from diffusers import AutoencoderKL, StableDiffusionXLControlNetPipeline, ControlNetModel, UniPCMultistepScheduler
 from diffusers.utils import load_image
 
 from safetensors.torch import load_file
@@ -136,7 +141,7 @@ def parse_args():
     parser.add_argument(
         "--pretrained_model_name_or_path",
         type=str,
-        default="/internfs/yiming/huggingface_models/stable-diffusion-xl-base-1.0",
+        default=str(_COMPONENT_ROOT / "weights/sdxl-base"),
         help="pretrained model path",
     )
     parser.add_argument(
@@ -147,18 +152,18 @@ def parse_args():
     )
     parser.add_argument(
         "--controlnet_path", type=str,
-        default='/instrument/micro_img/users/yiming/controlnet/',
+        default=str(_COMPONENT_ROOT / "weights/sdxl-controlnet-sem"),
         help="controlnet base path"
     )
     parser.add_argument(
         "--controlnet_name", type=str,
-        default='xl-260107_v3_gemini_over77_newlora_c3',
+        default='controlnet',
         help="controlnet name"
     )
     parser.add_argument(
         "--metadata_root",
         type=str,
-        default="/instrument/micro_img/users/wn/code/characterization/dataset-generation/diffusers-exp/flow_map/flow_lora/exp_results/0710_img_SD_prompt/sd_prompt_gemini_v3.jsonl",
+        required=True,
         help=(
             "--train_data_dir save the root dir of dataset, and --metadata_root saves the relative path of each images and prompts"
         ),
@@ -166,7 +171,7 @@ def parse_args():
     parser.add_argument(
         "--train_data_dir",
         type=str,
-        default='/instrument/micro_img/users/wn/code/characterization/Uni-EM/cleaning_data/1st_remove_watermark/data_v1_all_remove_bar/',
+        default='',
         help=(
             "A folder containing the training data. Folder contents must follow the structure described in"
             " https://huggingface.co/docs/datasets/image_dataset#imagefolder. In particular, a `metadata.jsonl` file"
@@ -176,7 +181,7 @@ def parse_args():
     parser.add_argument(
         "--input_path",
         type=str,
-        default='/instrument/micro_img/users/wn/code/characterization/dataset-generation/diffusers-exp/flow_map/flow_lora/exp_results/0617_multisub_cus-prompt/sdxl_lora_flow_map_p512/final_iter_flow',
+        default=str(_COMPONENT_ROOT / "outputs/flowmap"),
         help=(
             "A folder containing the training data. Folder contents must follow the structure described in"
             " https://huggingface.co/docs/datasets/image_dataset#imagefolder. In particular, a `metadata.jsonl` file"
@@ -186,7 +191,7 @@ def parse_args():
     parser.add_argument(
         "--output_path",
         type=str,
-        default='/instrument/micro_img/users/yiming/controlnet/controlnet_out_with_genmask/',
+        default=str(_COMPONENT_ROOT / "outputs/controlnet"),
     )
     parser.add_argument(
         "--multi_condition",
@@ -200,6 +205,8 @@ def parse_args():
         default=100,
         help=("The nums of generated images."),
     )
+    parser.add_argument("--pretrained_vae_model_name_or_path", default=None)
+    parser.add_argument("--batch_size", type=int, default=1)
     return parser.parse_args()
 
 def json_to_mask(file_path):
@@ -247,7 +254,7 @@ class JsonPromptDataset(Dataset):
         instance_gt = json_to_mask(json_name)
         image = np.zeros_like(instance_gt)
         instance_num = instance_gt.max()
-        cls = json_name.split(last_part)[-1].split('/')[0]
+        cls = image_category(os.path.relpath(json_name, args.input_path))
         h,w = image.shape[0], image.shape[1]
         if cls in self.only_resize_scenarios:
             scale = 512 / min(h, w)
@@ -258,6 +265,10 @@ class JsonPromptDataset(Dataset):
             instance_gt = cv2.resize(instance_gt, (new_w, new_h), interpolation=cv2.INTER_NEAREST)
             h, w = new_h, new_w  # 更新高度和宽度
         
+        # Small demo images must still provide a full 512x512 crop.
+        if h < 512 or w < 512:
+            instance_gt = cv2.copyMakeBorder(instance_gt, 0, max(0, 512-h), 0, max(0, 512-w), cv2.BORDER_CONSTANT, value=0)
+            h, w = instance_gt.shape
         instance_img = encode_instance_map(instance_gt)
 
         crop_w, crop_h = 512, 512
@@ -302,9 +313,12 @@ def run(check_num):
         controlnet_path = os.path.join(args.controlnet_path, args.controlnet_name, f"checkpoint-{check_num}/controlnet")
 
     controlnet = ControlNetModel.from_pretrained(controlnet_path, torch_dtype=torch.float16)
-    pipe = StableDiffusionXLControlNetPipeline.from_pretrained(
-        base_model_path, controlnet=controlnet, torch_dtype=torch.float16
-    )
+    pipeline_options = {"controlnet": controlnet, "torch_dtype": torch.float16}
+    if args.pretrained_vae_model_name_or_path:
+        pipeline_options["vae"] = AutoencoderKL.from_pretrained(
+            args.pretrained_vae_model_name_or_path, torch_dtype=torch.float16
+        )
+    pipe = StableDiffusionXLControlNetPipeline.from_pretrained(base_model_path, **pipeline_options)
 
     # speed up diffusion process with faster scheduler and memory optimization
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config)
@@ -334,7 +348,7 @@ def run(check_num):
 
     
 
-    batch_size = 8
+    batch_size = args.batch_size
     num_images_per_prompt = 1
 
     dataset = JsonPromptDataset(dataset_list)
@@ -368,7 +382,7 @@ def run(check_num):
             images_batch = pipe(prompt_embeds=conditioning.embeds, 
                         pooled_prompt_embeds=conditioning.pooled_embeds, num_inference_steps=20, image=c_img_t).images
             for i, img_name in enumerate(file_names):
-                name = os.path.join(out_path, img_name.split(last_part)[-1])
+                name = os.path.join(out_path, os.path.relpath(img_name, args.input_path))
                 
                 im2 = np.concatenate((cv2.cvtColor(c_img[i, :,:,-3:], cv2.COLOR_RGB2BGR), np.array(images_batch[i])), axis = 1) # 横向拼接
                 os.makedirs(os.path.dirname(name), exist_ok=True)
@@ -428,15 +442,18 @@ def run(check_num):
 
 
 args = parse_args()
+if args.nums < 1 or args.batch_size < 1:
+    raise ValueError("--nums and --batch_size must be positive.")
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
-data_root='/instrument/micro_img/users/wn/code/characterization/Uni-EM/cleaning_data/1st_remove_watermark/data_v1_all_remove_bar/'
+data_root = args.train_data_dir
 
 metadata_root = args.metadata_root
 metadata = []
 with open(metadata_root, 'r') as f:
     for line in f:
-        metadata.append(json.loads(line))
+        if line.strip():
+            metadata.append(json.loads(line))
 
 gt_names = []
 gt_prompts = []
@@ -444,13 +461,13 @@ gen_names = []
 scenarios = {}
 prompt_scenarios = {}
 for item in metadata:
-    name = item["file_name"]
+    name = relative_image_path(item["file_name"], args.train_data_dir)
     prompt = item["text"]
     gt_names.append(name)
     gt_prompts.append(prompt)
     # gen_names.append([name.replace(".png",f"_{i}.png").replace(gt_root, gen_root) for i in range(1)])
 
-    cls = name.split('/')[0]
+    cls = image_category(name)
     if cls not in scenarios.keys():
         scenarios[cls] = []
         prompt_scenarios[cls] = []
@@ -458,14 +475,12 @@ for item in metadata:
     prompt_scenarios[cls].append(prompt)
 
 gen_flow_root = args.input_path
-gen_flow_path = load_images_from_directory(gen_flow_root, extensions='.json')
+gen_flow_path = sorted(load_images_from_directory(gen_flow_root, extensions=('.json',)))
 
-# 获取最后一级文件夹或文件名
-last_part = os.path.basename(os.path.normpath(args.input_path)) + '/'
 dataset_list = []
 for flow_json in gen_flow_path:
     # ins_mask = json_to_mask(flow_json)
-    cls_name = flow_json.split(last_part)[-1].split('/')[0]
+    cls_name = image_category(os.path.relpath(flow_json, args.input_path))
     if cls_name in scenarios.keys():
         tmp = {}
         idx = random.randint(0, len(prompt_scenarios[cls_name])-1)
@@ -479,6 +494,9 @@ for flow_json in gen_flow_path:
 print(f'total length: {len(gen_flow_path)}, in subset nums: {len(dataset_list)}')
 
 
+
+if not dataset_list:
+    raise ValueError("No conditioning JSONs match the metadata categories. Run step 2 and check INPUT_DIR / DATA_DIR.")
 
 check_nums = ['latest']
 for item in check_nums:

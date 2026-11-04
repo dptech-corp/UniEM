@@ -51,6 +51,30 @@ The model updates DINOv3's RoPE patch-grid configuration when stride 8 is used.
 
 ## Installation
 
+Typical installation time is approximately **30 minutes**, excluding model
+weight downloads (author-provided estimate).
+
+The tested container uses the base image
+`nvidia/cuda:11.8.0-cudnn8-devel-ubuntu22.04` from the [Dockerfile](Dockerfile):
+Ubuntu 22.04, CUDA toolkit 11.8.0, and cuDNN 8. The authors confirmed this Docker
+environment has already been tested.
+
+| Requirement | Research configuration |
+| --- | --- |
+| Languages | Python; Bash for orchestration scripts (Conda setup below uses Python 3.10) |
+| Training hardware | 4 NVIDIA A100 GPUs |
+| Inference hardware | 1 NVIDIA A100 GPU |
+| Container GPU access | NVIDIA driver and NVIDIA Container Toolkit on the host |
+
+The container includes a packed Conda environment at `/opt/conda/envs/test`.
+Its Python packages are supplied by `build/test_env.tar.gz`; the Docker base
+image identifies the OS and CUDA toolkit, while the packed environment supplies
+the PyTorch build and its runtime dependencies. The
+[build script](scripts/build_trisol_image.sh) creates that archive from an
+existing environment selected with `CONDA_ENV_PREFIX` before building the image.
+
+For a Conda installation, use the supplied [requirements.txt](requirements.txt):
+
 ~~~
 conda create -n cellpose-dino python=3.10 -y
 conda activate cellpose-dino
@@ -136,6 +160,36 @@ python scripts/infer.py   --config configs/train_dinov3_cellpose_1024.yaml   --c
 
 Large images use overlapping-tile inference and are converted to
 instance masks only after stitched flow/probability maps are produced.
+For a directory input, output masks preserve its subdirectory structure, so
+images with the same filename in different folders do not overwrite each other.
+The `scripts/infer.py` entry point locates the sibling `cellpose_dino` package
+automatically; relative paths are resolved from your current working directory.
+
+## Included image demo
+
+Ten example images are included in [examples/segmentation/images](../examples/segmentation/images).
+With the environment activated and weights downloaded, run from this component directory:
+
+```bash
+python scripts/infer.py \
+  --config ../examples/segmentation/inference.yaml \
+  --checkpoint ./weights/cellpose-dino-vitl1024-sem \
+  --input ../examples/segmentation/images \
+  --output ./outputs/demo_segmentation \
+  --device cuda
+```
+
+Expected outputs are ten `demo_XX_mask.png` instance-label maps in
+`outputs/demo_segmentation/`, matching the input dimensions. Background is 0;
+positive values are instance IDs. See the [demo documentation](../examples/segmentation/README.md)
+for the complete command and runtime. The bundled configuration uses TTA,
+bfloat16 mixed precision, and tile batch size 1.
+
+The ten-image demo was tested on one RTX 4090 D (24 GB), Ubuntu 20.04.6 LTS,
+Python 3.10.20, PyTorch 2.2.0 (CUDA 11.8), and transformers 4.57.1.
+Measured time was **1.35 minutes**, including startup and model loading,
+excluding installation and downloads. See the
+[demo runtime](../examples/segmentation/README.md#runtime).
 
 ## LMDB evaluation
 

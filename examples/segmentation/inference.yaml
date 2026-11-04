@@ -1,0 +1,33 @@
+preprocess:
+  image_size: 1024
+  mode: train
+  normalize: true
+  rgb_to_gray: false
+  pad_value: 0.0
+model:
+  variant: vitl
+  pretrained_path: facebook/dinov3-vitl16-pretrain-lvd1689m
+  image_size: 1024
+  patch_size: 8
+  rdrop: 0.4
+  freeze_backbone: false
+  backbone_kwargs:
+    local_files_only: false
+postprocess:
+  cellprob_threshold: 0.0
+  flow_threshold: 0.4
+  niter: 1000
+  min_size: 15
+  interp: true
+  resample: true
+  restore_to_original: true
+inference:
+  tile_size: 1024
+  tile_overlap: 0.1
+  tile_batch_size: 1
+  amp_enabled: true
+  amp_dtype: bfloat16
+  use_percentile_norm: true
+  tta: true
+  tta_directive:
+  - flow_pred

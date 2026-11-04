@@ -3,50 +3,60 @@ set -euo pipefail
 
 # Sample the post-trained TIDE/Z-Image checkpoint on Uni JSONL prompts.
 #
-# Default behavior:
-#   - input jsonl: 0428uniset_v4.jsonl
-#   - prompt field: structural_prompt_gpt, with fallback fields
-#   - 4 samples per prompt
-#   - output: ./data_samples_zimage
-#   - auto-adapt num_processes to visible GPU count
-#
-# Optional overrides:
-#   CUDA_VISIBLE_DEVICES=0,1 bash scripts/sample/sample_uni_post_zimage.sh
-#   JSONL_PATH=/path/to/data.jsonl PROMPT_FIELD=tag_prompt_gpt bash scripts/sample/sample_uni_post_zimage.sh
-#   MAX_PROMPTS=100 SAMPLES_PER_PROMPT=4 bash scripts/sample/sample_uni_post_zimage.sh
-#   SEED=42 bash scripts/sample/sample_uni_post_zimage.sh  # optional reproducible run
+# Uses the active environment unless CONDA_ENV is explicitly supplied.
+# Relative user paths are interpreted from the caller's working directory.
+# NUM_GPUS defaults to one; use NUM_GPUS=auto to use all visible GPUs.
+# PROMPT_FIELD defaults to text; alternate fields can be selected explicitly.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="${PROJECT_DIR:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
-cd "${PROJECT_DIR}"
+PROJECT_DIR="$(cd "$PROJECT_DIR" && pwd)"
+if [[ -n "${CONDA_ENV:-}" ]]; then
+  if [[ -z "${CONDA_SH:-}" ]]; then
+    if ! command -v conda >/dev/null 2>&1; then
+      echo "ERROR: Set CONDA_SH for CONDA_ENV, or activate your environment before running." >&2
+      exit 1
+    fi
+    CONDA_SH="$(conda info --base)/etc/profile.d/conda.sh"
+  fi
+  source "$CONDA_SH"
+  conda activate "$CONDA_ENV"
+fi
+PYTHON_BIN="${PYTHON_BIN:-python}"
 
-CONDA_SH="${CONDA_SH:-/root/miniconda3/etc/profile.d/conda.sh}"
-CONDA_ENV="${CONDA_ENV:-/instrument/micro_img/users/wanghuihan/envs/zimage}"
-source "${CONDA_SH}"
-conda activate "${CONDA_ENV}"
-
-JSONL_PATH="${JSONL_PATH:-/instrument/micro_img/users/wn/code/characterization/Uni-EM/cleaning_data/Data_Flywheel/20260428/0428uniset_v4.jsonl}"
-DATA_ROOT="${DATA_ROOT:-/instrument/micro_img/users/wn/code/characterization/Uni-EM/cleaning_data/1st_remove_watermark/data_v1_all_remove_bar}"
-PROMPT_FIELD="${PROMPT_FIELD:-structural_prompt_gpt}"
+JSONL_PATH="${JSONL_PATH:?Set JSONL_PATH to your prompt JSONL file.}"
+DATA_ROOT="${DATA_ROOT:-.}"
+PROMPT_FIELD="${PROMPT_FIELD:-text}"
 SAMPLES_PER_PROMPT="${SAMPLES_PER_PROMPT:-1}"
 MAX_PROMPTS="${MAX_PROMPTS:-0}"  # 0 means use all prompts.
-OUTPUT_DIR="${OUTPUT_DIR:-./data_samples_zimage}"
+OUTPUT_DIR="${OUTPUT_DIR:-${PROJECT_DIR}/data_samples_zimage}"
 PLAN_DIR="${PLAN_DIR:-${OUTPUT_DIR}/_plans}"
 PLAN_PATH="${PLAN_PATH:-${PLAN_DIR}/sampling_plan.json}"
 RUN_ID="${RUN_ID:-$(date +%Y%m%d_%H%M%S)}"
-LOG_DIR="${LOG_DIR:-./logs}"
+LOG_DIR="${LOG_DIR:-${OUTPUT_DIR}/logs}"
 LOG_FILE="${LOG_FILE:-${LOG_DIR}/sample_${RUN_ID}.log}"
 
-MODEL_PATH="${MODEL_PATH:-/instrument/micro_img/users/wanghuihan/weights/z-image-base}"
-TIDE_CHECKPOINT="${TIDE_CHECKPOINT:-outputs/tide_zimage_image_lora_mini_base_golden_fullcond_0508gaomidu_post_v1/checkpoint-30000}"
-PRETRAINED_LORA_PATH="${PRETRAINED_LORA_PATH:-outputs/lora_zimage_base_v2_stratified}"
-MINI_TRANSFORMER_PATH="${MINI_TRANSFORMER_PATH:-checkpoint-286500}"
+MODEL_PATH="${MODEL_PATH:-${PROJECT_DIR}/weights/Z-Image}"
+TIDE_CHECKPOINT="${TIDE_CHECKPOINT:-${PROJECT_DIR}/weights/zimage-tide-sem/tide_checkpoint}"
+PRETRAINED_LORA_PATH="${PRETRAINED_LORA_PATH:-${PROJECT_DIR}/weights/zimage-tide-sem/lora_t2i}"
+MINI_TRANSFORMER_PATH="${MINI_TRANSFORMER_PATH:-${PROJECT_DIR}/weights/zimage-tide-sem/mini_transformer}"
+
+if [[ ! -f "$JSONL_PATH" ]]; then
+  echo "ERROR: JSONL_PATH file not found: $JSONL_PATH" >&2
+  exit 1
+fi
+for variable in MODEL_PATH TIDE_CHECKPOINT PRETRAINED_LORA_PATH MINI_TRANSFORMER_PATH; do
+  if [[ ! -e "${!variable}" ]]; then
+    echo "ERROR: $variable not found: ${!variable}" >&2
+    exit 1
+  fi
+done
 
 RESOLUTION="${RESOLUTION:-512}"
 NUM_INFERENCE_STEPS="${NUM_INFERENCE_STEPS:-50}"
 GUIDANCE_SCALE="${GUIDANCE_SCALE:-4.0}"
 _auto_detect_low_vram() {
-  python - <<'PY'
+  "$PYTHON_BIN" - <<'PY'
 import torch
 if torch.cuda.is_available():
     mem_gb = torch.cuda.get_device_properties(0).total_memory / 1024**3
@@ -59,35 +69,18 @@ LOW_VRAM="${LOW_VRAM:-$(_auto_detect_low_vram)}"
 SHARD="${SHARD:-0}"
 NUM_SHARDS="${NUM_SHARDS:-1}"
 SWANLAB_PROJECT="${SWANLAB_PROJECT:-}"
-SWANLAB_MODE="${SWANLAB_MODE:-cloud}"
-export SWANLAB_API_KEY="${SWANLAB_API_KEY:-<your-swanlab-api-key>}"
+SWANLAB_MODE="${SWANLAB_MODE:-offline}"
 
 if [ "${NUM_SHARDS}" -gt 1 ]; then
   PLAN_PATH="${PLAN_DIR}/sampling_plan_shard${SHARD}of${NUM_SHARDS}.json"
   LOG_FILE="${LOG_DIR}/sample_${RUN_ID}_shard${SHARD}of${NUM_SHARDS}.log"
 fi
 
-detect_num_gpus() {
-  if [ -n "${CUDA_VISIBLE_DEVICES:-}" ]; then
-    python - <<'PY'
-import os
-visible = [x.strip() for x in os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",") if x.strip()]
-print(len(visible))
-PY
-    return
-  fi
-
-  if command -v nvidia-smi >/dev/null 2>&1; then
-    nvidia-smi --query-gpu=index --format=csv,noheader 2>/dev/null | wc -l
-    return
-  fi
-
-  echo 0
-}
-
-NUM_GPUS="$(detect_num_gpus | tr -d '[:space:]')"
-if [ -z "${NUM_GPUS}" ] || [ "${NUM_GPUS}" -lt 1 ]; then
-  echo "ERROR: no GPU detected. Set CUDA_VISIBLE_DEVICES explicitly." >&2
+AVAILABLE_GPUS="$("$PYTHON_BIN" -c 'import torch; print(torch.cuda.device_count())')"
+NUM_GPUS="${NUM_GPUS:-1}"
+if [[ "$NUM_GPUS" == "auto" ]]; then NUM_GPUS="$AVAILABLE_GPUS"; fi
+if [[ ! "$NUM_GPUS" =~ ^[1-9][0-9]*$ ]] || (( NUM_GPUS > AVAILABLE_GPUS )); then
+  echo "ERROR: NUM_GPUS must be positive and no greater than the visible GPU count ($AVAILABLE_GPUS)." >&2
   exit 1
 fi
 
@@ -101,7 +94,7 @@ echo "pid                : $$"
 echo "project dir        : ${PROJECT_DIR}"
 echo "jsonl              : ${JSONL_PATH}"
 echo "data root          : ${DATA_ROOT}"
-echo "prompt variants    : structural_prompt_gpt, detailed_caption_gpt, detailed_caption, tag_prompt_gpt"
+echo "prompt field       : ${PROMPT_FIELD}"
 echo "samples per prompt : ${SAMPLES_PER_PROMPT}"
 echo "max prompts        : ${MAX_PROMPTS}"
 echo "output dir         : ${OUTPUT_DIR}"
@@ -115,9 +108,9 @@ echo "low_vram           : ${LOW_VRAM}"
 echo "shard              : ${SHARD}/${NUM_SHARDS}"
 echo "============================================================"
 
-export JSONL_PATH DATA_ROOT PLAN_PATH SAMPLES_PER_PROMPT MAX_PROMPTS SHARD NUM_SHARDS
+export JSONL_PATH DATA_ROOT PLAN_PATH SAMPLES_PER_PROMPT MAX_PROMPTS SHARD NUM_SHARDS PROMPT_FIELD
 
-python - <<'PY'
+"$PYTHON_BIN" - <<'PY'
 from __future__ import annotations
 
 import json
@@ -131,6 +124,8 @@ samples_per_prompt = int(os.environ["SAMPLES_PER_PROMPT"])
 max_prompts = int(os.environ["MAX_PROMPTS"])
 shard_idx = int(os.environ.get("SHARD", "0"))
 num_shards = int(os.environ.get("NUM_SHARDS", "1"))
+if samples_per_prompt < 1 or max_prompts < 0 or num_shards < 1 or not 0 <= shard_idx < num_shards:
+    raise ValueError("Invalid SAMPLES_PER_PROMPT, MAX_PROMPTS, SHARD, or NUM_SHARDS.")
 
 PROMPT_VARIANTS = [
     ("structural_prompt_gpt", "structural"),
@@ -138,6 +133,10 @@ PROMPT_VARIANTS = [
     ("detailed_caption", "detail"),
     ("tag_prompt_gpt", "tag_gpt"),
 ]
+prompt_field = os.environ["PROMPT_FIELD"]
+if prompt_field != "all":
+    field_tags = dict(PROMPT_VARIANTS)
+    PROMPT_VARIANTS = [(prompt_field, field_tags.get(prompt_field, prompt_field))]
 
 
 def output_relpath_for(image_path: str, variant_tag: str, line_idx: int) -> str:
@@ -145,8 +144,10 @@ def output_relpath_for(image_path: str, variant_tag: str, line_idx: int) -> str:
         path = Path(image_path)
         try:
             rel = path.resolve().relative_to(data_root) if path.is_absolute() else path
-        except ValueError:
-            rel = Path(*path.parts[-3:]) if len(path.parts) >= 3 else Path(path.name)
+        except ValueError as exc:
+            raise ValueError(f"Image path is outside DATA_ROOT: {image_path}") from exc
+        if ".." in rel.parts:
+            raise ValueError(f"Image path must stay within DATA_ROOT: {image_path}")
     else:
         rel = Path("synthetic_prompt") / f"line_{line_idx + 1:06d}.png"
 
@@ -187,6 +188,8 @@ if num_shards > 1:
     records = records[shard_idx::num_shards]
     print(f"Shard {shard_idx}/{num_shards}: {len(records)}/{total} prompts")
 
+if not records:
+    raise ValueError(f"No prompts found for PROMPT_FIELD={prompt_field} in this shard.")
 samples = []
 for prompt_idx, record in enumerate(records):
     for variant_tag, (field_name, prompt_text) in record["prompts"].items():
@@ -202,11 +205,11 @@ for prompt_idx, record in enumerate(records):
                     "subcategory": "uni_prompt_variant",
                     "group": "uni_jsonl_post_sample",
                     "sample_id": f"uni_{prompt_idx:06d}_{variant_tag}_{repeat_idx}",
-                    "source_dataset": "uni_0428uniset_v4",
+                    "source_dataset": jsonl_path.stem,
                     "compare_axis": "prompt_variant",
                     "variable_field": field_name,
                     "variable_value": variant_tag,
-                    "expected_check": "Uni JSONL prompt variant sampling: structural_prompt_gpt, detailed_caption_gpt, detailed_caption, tag_prompt_gpt.",
+                    "expected_check": f"JSONL prompt field: {field_name}",
                     "source_line": record["line_idx"] + 1,
                     "repeat_idx": repeat_idx,
                 }
@@ -264,7 +267,7 @@ if [ "${LOW_VRAM}" = "true" ] || [ "${LOW_VRAM}" = "1" ]; then
   if [ ! -f "${TEXT_CACHE_DIR}/manifest.json" ]; then
     echo ""
     echo "=== Phase 1/2: Pre-computing text embeddings ==="
-    python eval_tide.py \
+    "$PYTHON_BIN" "$PROJECT_DIR/eval_tide.py" \
       --model_path "${MODEL_PATH}" \
       --tide_checkpoint "${TIDE_CHECKPOINT}" \
       --sampling_plan "${PLAN_PATH}" \
@@ -279,12 +282,14 @@ if [ "${LOW_VRAM}" = "true" ] || [ "${LOW_VRAM}" = "1" ]; then
   echo "=== Phase 2/2: Generating images (all branches on GPU, no text encoder) ==="
 fi
 
-accelerate launch \
+DISTRIBUTED_ARGS=()
+if (( NUM_GPUS > 1 )); then DISTRIBUTED_ARGS=(--multi_gpu); fi
+"$PYTHON_BIN" -m accelerate.commands.launch "${DISTRIBUTED_ARGS[@]}" \
   --num_processes "${NUM_GPUS}" \
   --num_machines 1 \
   --mixed_precision bf16 \
   --dynamo_backend no \
-  eval_tide.py \
+  "$PROJECT_DIR/eval_tide.py" \
     --model_path "${MODEL_PATH}" \
     --tide_checkpoint "${TIDE_CHECKPOINT}" \
     --pretrained_lora_path "${PRETRAINED_LORA_PATH}" \

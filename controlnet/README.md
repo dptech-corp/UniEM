@@ -26,21 +26,85 @@ pipeline/                                      ★ inference pipeline (orchestra
 
 ## Environment setup
 
+Typical installation time is approximately **30 minutes**, excluding model
+weight downloads (author-provided estimate).
+
+The research environment is `styleshot`, located at
+`/internfs/yiming/envs/styleshot`. Its installed package versions were read
+directly on 2026-11-04. Historical pipeline scripts also reference this environment.
+
+| Requirement | Research configuration |
+| --- | --- |
+| Platform | Linux x86-64; the environment was inspected on Ubuntu 20.04.6 LTS |
+| Languages | Python 3.8.20; Bash for orchestration scripts |
+| PyTorch / torchvision CUDA builds | CUDA 12.1 |
+| Training hardware | 4 NVIDIA A100 GPUs |
+| Inference hardware | 1 NVIDIA A100 GPU |
+
+The GPU counts describe the configuration used for the research. GPU execution
+requires an NVIDIA driver compatible with CUDA 12.1. Training uses fp16,
+xformers, and `--use_8bit_adam`. The published inference launchers default to one GPU; set `NUM_GPUS` to a
+larger count for distributed inference.
+
+From this component directory:
+
 ```bash
-conda create -n controlnet python=3.10 -y
+conda create -n controlnet python=3.8.20 -y
 conda activate controlnet
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
-pip install diffusers accelerate transformers peft datasets compel \
-            safetensors xformers bitsandbytes pypinyin matplotlib \
-            lmdb opencv-python albumentations
+pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
+pip install diffusers==0.32.1 accelerate==1.0.1 transformers==4.46.3 peft==0.13.2 \
+            datasets==3.1.0 compel==2.3.1 safetensors==0.4.5 \
+            huggingface-hub==0.26.2 xformers==0.0.28.post1 bitsandbytes==0.45.0 \
+            pypinyin==0.54.0 matplotlib==3.7.5 lmdb==1.5.1 \
+            opencv-python-headless==4.12.0.88 albumentations==1.4.18 numpy==1.24.4
 ```
 
-Versions are not pinned; follow the actual runtime environment (training uses
-`--use_8bit_adam` + xformers + fp16).
+Key installed versions:
+
+| Package | Installed version |
+| --- | --- |
+| torch | 2.4.1+cu121 |
+| torchvision | 0.19.1+cu121 |
+| diffusers | 0.32.1 |
+| transformers | 4.46.3 |
+| peft | 0.13.2 |
+| accelerate | 1.0.1 |
+| huggingface-hub | 0.26.2 |
+| datasets | 3.1.0 |
+| compel | 2.3.1 |
+| safetensors | 0.4.5 |
+| xformers | 0.0.28.post1 |
+| bitsandbytes | 0.45.0 |
+| numpy | 1.24.4 |
+| scipy | 1.10.1 |
+| pillow | 10.4.0 |
+| opencv-python-headless | 4.12.0.88 |
+| albumentations | 1.4.18 |
+| lmdb | 1.5.1 |
+| pypinyin | 0.54.0 |
+| matplotlib | 3.7.5 |
+| scikit-image | 0.21.0 |
+| scikit-learn | 1.3.2 |
+| einops | 0.7.0 |
+| timm | 1.0.15 |
+| wandb | 0.19.1 |
+
+The complete installed Python package inventory is in
+[environment-packages.txt](environment-packages.txt). It records the existing
+research environment, including auxiliary packages; the setup commands above
+install the core stack and do not reproduce every package in that inventory.
+Duplicate metadata versions for several auxiliary packages are preserved as
+comments in the inventory; an active version is not inferred for those entries.
+This documentation update did not perform a new clean installation.
 
 The segmentation backend of pipeline step 2 (flowmap → JSON) is the sibling repo
-[cellpose-dino](../cellpose-dino); prepare its environment per its README
-(transformers 4.57.x). detectron2 is not required.
+[cellpose-dino](../cellpose-dino). Run step 2 in its separate Python 3.10 /
+transformers 4.57.1 environment, then return to the ControlNet environment for
+step 3. detectron2 is not required. See [Weights](#weights) for required model
+downloads and the segmentation backbone's access conditions.
+
+The installed huggingface-hub 0.26.2 provides `huggingface-cli download`; use
+that command in this environment for the downloads below.
 
 ## Weights
 
@@ -62,7 +126,7 @@ Our self-trained weights are hosted at
 | flowmap LoRA | `lora_flowmap/` | used by step 1 to generate flowmaps |
 
 ```bash
-hf download homura12138/sdxl-controlnet-sem --local-dir ./weights/sdxl-controlnet-sem
+huggingface-cli download homura12138/sdxl-controlnet-sem --local-dir ./weights/sdxl-controlnet-sem
 ```
 
 The segmentation checkpoint lives in a separate repo:
@@ -71,16 +135,21 @@ The segmentation checkpoint lives in a separate repo:
 
 ## Training
 
-Entry script (internally calls `train_controlnet_sdxl_scenarios_lora_1230.py`):
+Run from this component directory in the ControlNet environment:
 
 ```bash
-export MODEL_NAME=/path/to/stable-diffusion-xl-base-1.0
-export VAE_PATH=/path/to/sdxl-vae-fp16-fix
 export DATA_DIR=/path/to/images
-export LORA_DIR=/path/to/sdxl_image_lora
 export META_DIR=/path/to/metadata.jsonl
-bash scripts/train_260314_detailed_v3_round2.sh
+NUM_GPUS=4 bash scripts/train_260314_detailed_v3_round2.sh
 ```
+
+`MODEL_NAME`, `VAE_PATH`, and `LORA_DIR` default to the downloaded SDXL base,
+VAE, and image LoRA under `weights/`; environment variables override those
+paths. `OUTPUT_DIR` defaults to `outputs/xl-260314_detailed_v3_round2` in this
+component. The launcher forwards these values to training and uses the final
+checkpoint in `OUTPUT_DIR` for post-training sampling. Set
+`RUN_POST_TRAIN_SAMPLE=0` to skip that sampling stage. Additional arguments
+passed after the script name are forwarded to the training program.
 
 Default hyperparameters: resolution 512, lr 1e-5, 20000 steps, fp16 + 8bit Adam
 + gradient checkpointing.
@@ -88,44 +157,98 @@ Default hyperparameters: resolution 512, lr 1e-5, 20000 steps, fp16 + 8bit Adam
 ## Inference pipeline (three steps, `pipeline/`)
 
 ```
-text / data subset ──► [1] generate flowmap ──► [2] flowmap to instance JSON ──► [3] ControlNet image generation
+text / data subset → [1] generate flowmap → [2] flowmap to instance JSON → [3] ControlNet image generation
 ```
 
 ```bash
-bash pipeline/2_generate_flowmap.sh              # 1. generate structural maps with the flowmap LoRA
-bash pipeline/3_flowmap_to_json_distributed.sh   # 2. flowmap → instance segmentation JSON
-bash pipeline/4_json_to_img_contolnet_0.sh       # 3. ControlNet conditioned generation of final images
+conda activate controlnet
+export META_DIR=../examples/demo.jsonl
+TRAIN_META_DIR="$META_DIR" OUTPUT_DIR=./outputs/demo/flowmap \
+NUMS=4 NUM_GPUS=1 bash pipeline/2_generate_flowmap.sh
+
+conda activate cellpose-dino
+INPUT_DIR=./outputs/demo/flowmap OUTPUT_DIR=./outputs/demo/json \
+NUM_GPUS=1 bash pipeline/3_flowmap_to_json_distributed.sh
+
+conda activate controlnet
+INPUT_DIR=./outputs/demo/flowmap OUTPUT_DIR=./outputs/demo/controlnet \
+NUMS=4 NUM_GPUS=1 bash pipeline/4_json_to_img_contolnet_0.sh
 ```
 
-The three orchestration scripts plus the Python each step actually runs are all
-in `pipeline/`:
+The default paths match the download commands in the root README. Each launcher
+uses the active environment; `PYTHON_BIN` can select another Python executable.
+Step 2 requires the Cellpose-DINO environment, while steps 1 and 3 use ControlNet.
+Accept the DINOv3 license and authenticate before step 2, as described in the
+[Cellpose-DINO README](../cellpose-dino/README.md).
 
-1. **Generate flowmaps** (`2_generate_flowmap.sh` → `pipeline/test_flow_map_yiming.py`):
-   loads SDXL + the flowmap LoRA and batch-generates flowmap structural maps from
-   a training/target jsonl (`accelerate launch --num_processes=N` for multi-GPU).
-   Self-contained code; depends only on third-party libraries.
-2. **Flowmap to JSON** (`3_flowmap_to_json_distributed.sh` → `pipeline/infer_cellpose_dino.py`):
-   runs [cellpose-dino](../cellpose-dino) instance segmentation on the flowmaps,
-   writing a same-named LabelMe JSON next to each image (the conditioning input
-   for step 3), plus mirrored `all_json/` and `vis/` under `OUTPUT_DIR`.
-   Set `CELLPOSE_CONFIG` / `CELLPOSE_CHECKPOINT` for the segmentation model and
-   `NUM_GPUS` for multi-GPU sharding.
-3. **ControlNet inference** (`4_json_to_img_contolnet_0.sh` → repo-root
-   `test_controlnet_with_genmask_260113.py`): loads SDXL base + VAE + ControlNet
-   checkpoint + image LoRA and batch-generates final images conditioned on the
-   JSON / flowmaps.
+### Input metadata
 
-## Notes
+ControlNet and TIDE share the [four-record demo](../examples/demo.jsonl) and
+[complete 2,909-record prompt set](../examples/prompts.jsonl), covering 58 categories.
+The complete file is an unchanged copy of `sd_prompt_gemini_v3.jsonl`.
+The command above uses the demo and writes to `outputs/demo/`; the default paths
+below apply when output overrides are omitted.
+See [example instructions](../examples/README.md) for provenance and outputs.
 
-- The HuggingFace-downloaded weights plug into the pipeline via environment
-  variables: step 1 `LORA_DIR` → `sdxl-controlnet-sem/lora_flowmap`; step 2
-  `CELLPOSE_CONFIG` / `CELLPOSE_CHECKPOINT` → the config.yaml and directory of
-  `cellpose-dino-vitl1024-sem`; step 3 `LORA_DIR` → `lora_image`, and the
-  ControlNet path is the parent of the `controlnet/` directory
-  (`--controlnet_name` is the directory name).
-- All paths in the `.sh` files (models, data, outputs) are hard-coded absolute
-  paths — **review and replace each one** when migrating environments.
-- The `pipeline/` scripts output to `yiming/pipeline/{flowmap_out,json_out,controlnet_out}`
-  by default; change them to your own output directories.
-- `utils/weights/rd*-uni.pth` are small weights required by utils and are shipped
-  with the repo.
+`META_DIR` is a JSONL file with one prompt per line:
+
+```jsonl
+{"file_name": "particles/sample.png", "text": "SEM image of spherical particles."}
+```
+
+Both generators use `text` by default. `file_name` is a relative naming/category
+identifier, and the first directory component (`particles` above) is used to
+match prompts and generated conditions. It does not need to name an existing
+source image for this generation workflow. For identifiers without a category
+directory, both stages use a single unnamed category. Absolute paths require
+`DATA_DIR` and must be inside it; the bundled JSONL uses relative identifiers.
+
+Step 1 defaults to using `META_DIR` as its prompt pool too. `TRAIN_META_DIR` can
+select a separate pool if needed. `PROMPT_FORMAT` selects its prompt field and
+defaults to `text`. For the complete input set, use `../examples/prompts.jsonl`
+and separate output directories.
+
+### Paths and outputs
+
+Defaults below are relative to the `controlnet/` component directory. Paths
+explicitly supplied through environment variables are interpreted from the
+caller's working directory; the launchers do not change it.
+
+| Variable | Default / purpose |
+| --- | --- |
+| `WEIGHTS_DIR` | `weights/`; parent of the downloaded model folders |
+| `MODEL_NAME` / `VAE_PATH` | `weights/sdxl-base` / `weights/sdxl-vae` |
+| `LORA_DIR` | Step 1: `weights/sdxl-controlnet-sem/lora_flowmap`; step 3: `weights/sdxl-controlnet-sem/lora_image` |
+| `CONTROLNET_PATH` / `CONTROLNET_NAME` | `weights/sdxl-controlnet-sem` / `controlnet`; together identify the checkpoint directory |
+| `CELLPOSE_CHECKPOINT` | `weights/cellpose-dino-vitl1024-sem` |
+| `CELLPOSE_CONFIG` | `config.yaml` inside `CELLPOSE_CHECKPOINT` |
+| `INPUT_DIR` | Steps 2 and 3: `outputs/flowmap` |
+| `OUTPUT_DIR` | Step 1: `outputs/flowmap`; step 2: `outputs/json`; step 3: `outputs/controlnet` |
+| `NUM_GPUS` / `NUMS` | Inference defaults: 1 GPU / target of 4 generated images; batching may round the image count up |
+
+If you change step 1's output directory, pass that directory as `INPUT_DIR` to
+both steps 2 and 3. Prefer per-command overrides for `LORA_DIR` and `OUTPUT_DIR`,
+because the stages use different values. For example:
+
+```bash
+CELLPOSE_CHECKPOINT=./weights/cellpose-dino-vitl1024-sem \
+CELLPOSE_CONFIG=./weights/cellpose-dino-vitl1024-sem/config.yaml \
+INPUT_DIR=./outputs/flowmap \
+bash pipeline/3_flowmap_to_json_distributed.sh
+```
+
+1. **Flowmaps:** `pipeline/test_flow_map_yiming.py` loads SDXL, VAE, and flowmap
+   LoRA; it preserves metadata subdirectories and writes names such as
+   `outputs/flowmap/particles/sample_0.png`.
+2. **Instance JSON:** `pipeline/infer_cellpose_dino.py` writes a same-named
+   LabelMe JSON next to each flowmap, with copies under `outputs/json/all_json`
+   and visualizations under `outputs/json/vis`. GPU sharding respects
+   `CUDA_VISIBLE_DEVICES`; any failed worker makes the launcher fail.
+3. **Conditioned generation:** `test_controlnet_with_genmask_260113.py` loads
+   the selected base, VAE, ControlNet, and image LoRA. Its PNGs contain the
+   conditioning map and generated image side by side, under
+   `outputs/controlnet/controlnet-latest/`, with a metadata JSONL alongside.
+
+The main inference launchers and the training launcher documented above accept
+portable paths. Historical experiment scripts under `scripts/` may still contain
+original internal paths. `utils/weights/rd*-uni.pth` are included with the repository.

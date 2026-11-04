@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+# Allow this documented entry point to run without an inherited PYTHONPATH.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cellpose_dino.config import build_predictor_from_config, load_yaml_config
 
@@ -37,20 +41,20 @@ def collect_images(input_path: Path) -> list[Path]:
 
 def main() -> None:
     args = parse_args()
-    config = load_yaml_config(args.config)
-    predictor = build_predictor_from_config(config, checkpoint=args.checkpoint, device=args.device)
-
     input_path = Path(args.input)
     output_dir = Path(args.output)
     images = collect_images(input_path)
     if len(images) == 0:
         raise FileNotFoundError(f"No images found under {input_path}")
 
+    config = load_yaml_config(args.config)
+    predictor = build_predictor_from_config(config, checkpoint=args.checkpoint, device=args.device)
+
     for image_path in images:
         result = predictor.predict(image_path)
         mask = result["instance_mask"]
-        rel = image_path.name
-        out_path = output_dir / f"{Path(rel).stem}_mask.png"
+        rel = Path(image_path.name) if input_path.is_file() else image_path.relative_to(input_path)
+        out_path = output_dir / rel.with_name(f"{rel.stem}_mask.png")
         save_mask(mask, out_path)
         print(
             f"{image_path} -> {out_path} "

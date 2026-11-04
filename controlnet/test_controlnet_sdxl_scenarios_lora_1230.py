@@ -1,4 +1,8 @@
-from diffusers import StableDiffusionXLControlNetPipeline, ControlNetModel, UniPCMultistepScheduler
+from pathlib import Path
+
+_COMPONENT_ROOT = Path(__file__).resolve().parent
+
+from diffusers import AutoencoderKL, StableDiffusionXLControlNetPipeline, ControlNetModel, UniPCMultistepScheduler
 from diffusers.utils import load_image
 import torch, os,argparse
 import numpy as np
@@ -97,7 +101,7 @@ def parse_args():
     parser.add_argument(
         "--pretrained_model_name_or_path",
         type=str,
-        default="/internfs/yiming/huggingface_models/stable-diffusion-xl-base-1.0",
+        default=str(_COMPONENT_ROOT / "weights/sdxl-base"),
         help="pretrained model path",
     )
     parser.add_argument(
@@ -108,18 +112,18 @@ def parse_args():
     )
     parser.add_argument(
         "--controlnet_path", type=str,
-        default='/instrument/micro_img/users/yiming/controlnet/',
+        default=str(_COMPONENT_ROOT / "weights/sdxl-controlnet-sem"),
         help="controlnet base path"
     )
     parser.add_argument(
         "--controlnet_name", type=str,
-        default='xl-260107_v3_gemini_over77_newlora_c3',
+        default='controlnet',
         help="controlnet name"
     )
     parser.add_argument(
         "--metadata_root",
         type=str,
-        default="/instrument/micro_img/users/wn/code/characterization/dataset-generation/diffusers-exp/flow_map/flow_lora/exp_results/0710_img_SD_prompt/sd_prompt_gemini_v3.jsonl",
+        required=True,
         help=(
             "--train_data_dir save the root dir of dataset, and --metadata_root saves the relative path of each images and prompts"
         ),
@@ -127,7 +131,7 @@ def parse_args():
     parser.add_argument(
         "--train_data_dir",
         type=str,
-        default='/instrument/micro_img/users/wn/code/characterization/Uni-EM/cleaning_data/1st_remove_watermark/data_v1_all_remove_bar/',
+        default='',
         help=(
             "A folder containing the training data. Folder contents must follow the structure described in"
             " https://huggingface.co/docs/datasets/image_dataset#imagefolder. In particular, a `metadata.jsonl` file"
@@ -146,6 +150,10 @@ def parse_args():
         default=100,
         help=("The nums of generated images."),
     )
+    parser.add_argument("--pretrained_vae_model_name_or_path", default=None)
+    parser.add_argument("--batch_size", type=int, default=1)
+    parser.add_argument("--checkpoints", nargs="+", default=["10000", "latest"])
+    parser.add_argument("--output_path", default=str(_COMPONENT_ROOT / "outputs/controlnet"))
     return parser.parse_args()
 
 
@@ -217,9 +225,12 @@ def run(check_num):
         controlnet_path = os.path.join(args.controlnet_path, args.controlnet_name, f"checkpoint-{check_num}/controlnet")
 
     controlnet = ControlNetModel.from_pretrained(controlnet_path, torch_dtype=torch.float16)
-    pipe = StableDiffusionXLControlNetPipeline.from_pretrained(
-        base_model_path, controlnet=controlnet, torch_dtype=torch.float16
-    )
+    pipeline_options = {"controlnet": controlnet, "torch_dtype": torch.float16}
+    if args.pretrained_vae_model_name_or_path:
+        pipeline_options["vae"] = AutoencoderKL.from_pretrained(
+            args.pretrained_vae_model_name_or_path, torch_dtype=torch.float16
+        )
+    pipe = StableDiffusionXLControlNetPipeline.from_pretrained(base_model_path, **pipeline_options)
 
     # speed up diffusion process with faster scheduler and memory optimization
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config)
@@ -263,7 +274,7 @@ def run(check_num):
     #     res.append(prompt)
 
 
-    batch_size = 16
+    batch_size = args.batch_size
     num_images_per_prompt = 1
     
     dataset = PromptDataset(sub_list)
@@ -271,7 +282,7 @@ def run(check_num):
     dataloader = accelerator.prepare(dataloader)
 
     
-    out_path = f'./controlnet_out/{args.controlnet_name}-{check_num}/'
+    out_path = os.path.join(args.output_path, f'{args.controlnet_name}-{check_num}')
     os.makedirs(out_path, exist_ok=True)
     
     compel = CompelForSDXL(pipe)
@@ -356,9 +367,11 @@ def run(check_num):
 # caption_column, caption_names = process_gpt_captions('/internfs/yiming/concept_customization/cluster/gpt_api/img_prompt.json')
     
 args = parse_args()
+if args.nums < 1 or args.batch_size < 1:
+    raise ValueError("--nums and --batch_size must be positive.")
 device = "cuda" if torch.cuda.is_available() else "cpu"
 # check_nums = [1000, 2000, 3000, 4000, 5000]
 # check_nums = [6000, 8000, 10000, 5000]
-check_nums = [10000, 'latest']
+check_nums = args.checkpoints
 for item in check_nums:
     run(item)

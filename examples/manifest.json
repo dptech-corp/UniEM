@@ -1,0 +1,26 @@
+{
+  "source_filename": "sd_prompt_gemini_v3.jsonl",
+  "path": "prompts.jsonl",
+  "sha256": "ee1359be53810f7dccc0e237495ffb167fc558ae767ebc574a8251590a9f70d5",
+  "records": 2909,
+  "categories": 58,
+  "fields": [
+    "file_name",
+    "text"
+  ],
+  "demo_path": "demo.jsonl",
+  "demo_records": 4,
+  "selection_rule": "First source record from each of four evenly spaced categories, sorted by category name.",
+  "demo_source_records": [
+    1,
+    1652,
+    2087,
+    2875
+  ],
+  "demo_categories": [
+    "TEM_分散低信噪比球形小颗粒",
+    "单根纳米管",
+    "正极_钴酸锂_截面",
+    "颗粒覆盖"
+  ]
+}

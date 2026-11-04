@@ -16,7 +16,7 @@ CELLPOSE_DINO_ROOT) and a trained checkpoint, e.g.:
 
     python infer_cellpose_dino.py \
         --datadir /path/to/flowmap_out/xxx \
-        --config ../cellpose-dino/configs/train_dinov3_cellpose_1024.yaml \
+        --config /path/to/cellpose-dino-vitl1024-sem/config.yaml \
         --checkpoint /path/to/checkpoint-30000 \
         --output_vis_dir /path/to/vis
 """
@@ -66,7 +66,13 @@ def in_shard(rel: str, shard_id: int, num_shards: int) -> bool:
 def main() -> None:
     args = parse_args()
     datadir = Path(args.datadir)
+    if not datadir.is_dir():
+        raise FileNotFoundError(f"Input directory not found: {datadir}")
+    if args.num_shards < 1 or not 0 <= args.shard_id < args.num_shards:
+        raise ValueError("Invalid shard ID/count.")
     images = sorted(p for p in datadir.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+    if not images:
+        raise FileNotFoundError(f"No images found under {datadir}")
     images = [p for p in images if in_shard(p.relative_to(datadir).as_posix(), args.shard_id, args.num_shards)]
     if not images:
         print(f"[infer_cellpose_dino] no images to process under {datadir} "

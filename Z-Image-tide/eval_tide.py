@@ -551,14 +551,13 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Evaluate TIDE checkpoint image branch with fixed sampling plan.")
     parser.add_argument("--model_path", type=str, required=True)
     parser.add_argument("--tide_checkpoint", type=str, required=True)
-    parser.add_argument("--pretrained_lora_path", type=str, default="./outputs/lora_zimage_base_v2_stratified")
-    parser.add_argument("--mini_transformer_path", type=str, default="./checkpoint-286500")
+    parser.add_argument("--pretrained_lora_path", type=str, default=str(_PROJECT_ROOT / "weights/zimage-tide-sem/lora_t2i"))
+    parser.add_argument("--mini_transformer_path", type=str, default=str(_PROJECT_ROOT / "weights/zimage-tide-sem/mini_transformer"))
     parser.add_argument("--jsonl_path", type=str, default="data/g3_combined_v4.jsonl")
     parser.add_argument(
         "--data_root",
         type=str,
-        default="/instrument/micro_img/users/wn/code/characterization/"
-        "Uni-EM/cleaning_data/1st_remove_watermark/data_v1_all_remove_bar",
+        default=".",
     )
     parser.add_argument("--sampling_plan", type=str, required=True)
     parser.add_argument("--output_dir", type=str, default="./outputs/eval_tide")
@@ -590,7 +589,7 @@ def parse_args():
     parser.add_argument(
         "--clip_model_path",
         type=str,
-        default="/instrument/micro_img/users/chenjiatian/code/PathDiff-main/clip-vit-large-patch14",
+        default="openai/clip-vit-large-patch14",
     )
     parser.add_argument("--resolution", type=int, default=512)
     parser.add_argument("--num_inference_steps", type=int, default=50)

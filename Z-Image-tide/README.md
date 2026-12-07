@@ -194,6 +194,10 @@ The input JSONL and local weight paths are checked before generation starts.
 
 See PROJECT_GUIDE.md §6 for the three input jsonl formats and field descriptions.
 
+## LoRA MOE
+
+Following [ICEdit](https://github.com/River-Zhang/ICEdit), use the key scripts (./moe) to train and inference with LoRA-MOE modules.
+
 ## Repository map
 
 ```

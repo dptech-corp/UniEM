@@ -9,8 +9,9 @@ segmentation model that both produces conditioning annotations for the
 pipelines and closes the quality-evaluation loop.
 
 <p align="center">
-  <img src="assets/gen_grid.jpg" width="90%" alt="Synthetic SEM images from our generative pipelines"/><br/>
-  <i><b>Generation</b> — synthetic SEM images produced by our generative pipelines (Z-Image-tide / controlnet)</i>
+  <img src="assets/gen_grid.jpg" width="48%" alt="Nine synthetic SEM images"/>
+  <img src="assets/gen_grid_labels.png" width="48%" alt="The same nine images with color-coded instance annotations"/><br/>
+  <i><b>Generation</b> — synthetic SEM images from Z-Image-tide / controlnet (left) and their instance annotations (right).</i>
 </p>
 
 <p align="center">

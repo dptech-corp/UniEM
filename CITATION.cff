@@ -1,0 +1,54 @@
+cff-version: 1.2.0
+message: "If you use UniEM, its code or released resources, please cite the preprint below."
+title: "UniEM: A unified framework for scalable quantitative analysis of electron microscopy images"
+type: software
+authors:
+  - family-names: Wang
+    given-names: Nan
+  - family-names: Li
+    given-names: Yiming
+  - family-names: Zhang
+    given-names: Siyuan
+  - family-names: Chen
+    given-names: Jiatian
+  - family-names: Wang
+    given-names: Huihan
+  - family-names: Fu
+    given-names: Chuanxun
+  - family-names: Xia
+    given-names: Zhiyi
+  - family-names: Ke
+    given-names: Guolin
+  - family-names: Hong
+    given-names: Yanhui
+repository-code: "https://github.com/dptech-corp/UniEM"
+url: "https://www.researchsquare.com/article/rs-11974863/v1"
+license: Apache-2.0
+preferred-citation:
+  type: article
+  title: "UniEM: A unified framework for scalable quantitative analysis of electron microscopy images"
+  authors:
+    - family-names: Wang
+      given-names: Nan
+    - family-names: Li
+      given-names: Yiming
+    - family-names: Zhang
+      given-names: Siyuan
+    - family-names: Chen
+      given-names: Jiatian
+    - family-names: Wang
+      given-names: Huihan
+    - family-names: Fu
+      given-names: Chuanxun
+    - family-names: Xia
+      given-names: Zhiyi
+    - family-names: Ke
+      given-names: Guolin
+    - family-names: Hong
+      given-names: Yanhui
+  journal: Research Square
+  year: 2026
+  month: 12
+  date-published: 2026-12-04
+  doi: "10.21203/rs.3.rs-11974863/v1"
+  url: "https://www.researchsquare.com/article/rs-11974863/v1"

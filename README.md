@@ -2,7 +2,7 @@
   <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="assets/readme/hero.svg" width="100%" alt="UniEM — a unified framework for scalable quantitative analysis of electron microscopy images"/></a>
 </p>
 
-<h1 align="center">UniEM</h1>
+<h1 align="center">UniEM: A unified framework for scalable quantitative analysis of electron microscopy images</h1>
 <p align="center"><b>From electron micrographs to quantitative insight.</b><br/>
 Controllable synthetic supervision. Generalizable instance segmentation. Scalable microstructural analysis.</p>
 

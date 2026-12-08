@@ -49,14 +49,14 @@ materials characterization.
 <p align="center">
   <img src="assets/gen_grid.jpg" width="48%" alt="Nine synthetic SEM images from TIDE and ControlNet"/>
   <img src="assets/gen_grid_labels.png" width="48%" alt="The same nine synthetic SEM images with color-coded instance annotations"/><br/>
-  <sub>Synthetic SEM images from TIDE / ControlNet (left) and their corresponding instance annotations (right).</sub>
+  <span>Synthetic SEM images from TIDE / ControlNet (left) and their corresponding instance annotations (right).</span>
 </p>
 
 ### Instance-level understanding
 
 <p align="center">
   <img src="assets/1.png" width="88%" alt="Electron micrograph instance segmentation results from Cellpose-DINO"/><br/>
-  <sub>Cellpose-DINO segmentation results across electron micrographs.</sub>
+  <span>Cellpose-DINO segmentation results across electron micrographs.</span>
 </p>
 
 ## Components
@@ -234,7 +234,7 @@ and fiber diameter and orientation.
 
 <p align="center">
   <a href="https://www.bohrium.com/apps/uni-aims"><img src="assets/2.jpg" width="82%" alt="Uni-AIMS analysis tasks including particles, pores, cracks, whiskers, agglomerates, crystal orientation and fiber diameter"/></a><br/>
-  <sub>Explore the supported analysis tasks in the online application.</sub>
+  <span>Explore the supported analysis tasks in the online application.</span>
 </p>
 
 ## Documentation

@@ -9,7 +9,7 @@ Controllable synthetic supervision. Generalizable instance segmentation. Scalabl
 <p align="center">
   <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="assets/readme/paper.svg" width="23%" alt="Read the paper on Research Square"/></a>
   <a href="https://www.bohrium.com/apps/uni-aims"><img src="assets/readme/demo.svg" width="23%" alt="Try the Uni-AIMS online demo"/></a>
-  <a href="https://huggingface.co/datasets/homura12138/uni-em-aigc-sem"><img src="assets/readme/dataset.svg" width="23%" alt="Explore the synthetic SEM dataset on Hugging Face"/></a>
+  <a href="https://huggingface.co/datasets/homura12138/uni-em-aigc-sem"><img src="assets/readme/dataset.svg" width="23%" alt="Explore the dataset and benchmark on Hugging Face"/></a>
   <a href="#weights-huggingface"><img src="assets/readme/weights.svg" width="23%" alt="Download the three model checkpoints"/></a>
 </p>
 
@@ -20,7 +20,7 @@ Preprint available on Research Square · December 4, 2026 · <a href="https://do
   <a href="#overview">Overview</a> &nbsp; / &nbsp;
   <a href="#visual-results">Results</a> &nbsp; / &nbsp;
   <a href="#components">Models</a> &nbsp; / &nbsp;
-  <a href="#dataset">Dataset</a> &nbsp; / &nbsp;
+  <a href="#dataset--benchmark">Dataset &amp; Benchmark</a> &nbsp; / &nbsp;
   <a href="#quick-start">Quick start</a> &nbsp; / &nbsp;
   <a href="#documentation">Documentation</a> &nbsp; / &nbsp;
   <a href="#citation">Citation</a>
@@ -89,13 +89,35 @@ Base models (Z-Image-base, SDXL, VAE, DINOv3 and CLIP) are downloaded separately
 from Hugging Face. Follow the component guides for their links and directory
 layouts.
 
-## Dataset
+## Dataset & Benchmark
 
 ### [uni-em-aigc-sem · Download on Hugging Face ↗](https://huggingface.co/datasets/homura12138/uni-em-aigc-sem)
 
-The released dataset contains merged **synthetic SEM images and annotations**
-produced by these pipelines. Consult the dataset card for the available files,
-structure and usage terms. Hugging Face sign-in and repository access may be required.
+The same Hugging Face repository hosts both the **training dataset** and a
+**released benchmark subset** for segmentation evaluation.
+
+| Resource | Released contents | Files |
+| --- | --- | --- |
+| **Training dataset** (`train`) | 243,238 microscopy image–annotation pairs across 98 scenes, including synthetic data produced by the generation pipelines. | [Training data](https://huggingface.co/datasets/homura12138/uni-em-aigc-sem/tree/main/data) |
+| **Benchmark subset** (`benchmark`) | 614 image–annotation pairs from nine source collections. This split provides the publicly released portion of the 1,300-micrograph benchmark described in the paper. | [Benchmark data](https://huggingface.co/datasets/homura12138/uni-em-aigc-sem/tree/main/benchmark) |
+
+Both splits provide the source PNG image and its corresponding **LabelMe JSON
+annotation**, together with `scene` and `sample_id`. Load either split with
+Hugging Face Datasets:
+
+```python
+from datasets import load_dataset
+
+repo = "homura12138/uni-em-aigc-sem"
+train = load_dataset(repo, split="train", streaming=True)
+benchmark = load_dataset(repo, split="benchmark", streaming=True)
+```
+
+See the [dataset card](https://huggingface.co/datasets/homura12138/uni-em-aigc-sem)
+for the schema and usage details, and the
+[shard manifest](https://huggingface.co/datasets/homura12138/uni-em-aigc-sem/blob/main/manifest.csv)
+for file paths, sample counts and checksums. Check the dataset card for applicable
+usage terms; Hugging Face sign-in and repository access may be required.
 
 ## Included inference inputs
 
@@ -223,7 +245,7 @@ This README is the entry point for the documentation supplied with the code.
 | --- | --- |
 | Models and workflow | [Components](#components) |
 | Model downloads | [Weights](#weights-huggingface), with base-model links and checkpoint layouts in each component README |
-| Dataset location | [Dataset](#dataset) |
+| Dataset and benchmark downloads | [Dataset & Benchmark](#dataset--benchmark) |
 | Inference command examples | [Quick start](#quick-start) |
 | Included inference data | [Inference examples](examples/README.md): shared generation JSONLs and [ten segmentation images](examples/segmentation/README.md) |
 | TIDE installation, weights, input format, and inference outputs | [Z-Image-tide README](Z-Image-tide/README.md) |
@@ -291,6 +313,6 @@ to downloaded resources.
 <p align="center"><b>UniEM · See structure. Scale understanding.</b><br/>
 <a href="https://www.researchsquare.com/article/rs-11974863/v1">Paper</a> ·
 <a href="https://www.bohrium.com/apps/uni-aims">Online demo</a> ·
-<a href="https://huggingface.co/datasets/homura12138/uni-em-aigc-sem">Dataset</a> ·
+<a href="https://huggingface.co/datasets/homura12138/uni-em-aigc-sem">Dataset &amp; Benchmark</a> ·
 <a href="#weights-huggingface">Model weights</a> ·
 <a href="https://github.com/dptech-corp/UniEM/issues">Feedback</a></p>

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="assets/readme/hero.svg?v=20261208-fonts" width="100%" alt="UniEM — a unified framework for scalable quantitative analysis of electron microscopy images"/></a>
+  <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/hero.svg" width="100%" alt="UniEM — a unified framework for scalable quantitative analysis of electron microscopy images"/></a>
 </p>
 
 <h1 align="center">UniEM: A unified framework for scalable quantitative analysis of electron microscopy images</h1>
@@ -7,10 +7,10 @@
 Controllable synthetic supervision. Generalizable instance segmentation. Scalable microstructural analysis.</p>
 
 <p align="center">
-  <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="assets/readme/paper.svg?v=20261208-fonts" width="23%" alt="Read the paper on Research Square"/></a>
-  <a href="https://www.bohrium.com/apps/uni-aims"><img src="assets/readme/demo.svg?v=20261208-fonts" width="23%" alt="Try the Uni-AIMS online demo"/></a>
-  <a href="https://huggingface.co/datasets/homura12138/uni-em-aigc-sem"><img src="assets/readme/dataset.svg?v=20261208-fonts" width="23%" alt="Explore the dataset and benchmark on Hugging Face"/></a>
-  <a href="#weights-huggingface"><img src="assets/readme/weights.svg?v=20261208-fonts" width="23%" alt="Download the three model checkpoints"/></a>
+  <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/paper.svg" width="23%" alt="Read the paper on Research Square"/></a>
+  <a href="https://www.bohrium.com/apps/uni-aims"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/demo.svg" width="23%" alt="Try the Uni-AIMS online demo"/></a>
+  <a href="https://huggingface.co/datasets/homura12138/uni-em-aigc-sem"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/dataset.svg" width="23%" alt="Explore the dataset and benchmark on Hugging Face"/></a>
+  <a href="#weights-huggingface"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/weights.svg" width="23%" alt="Download the three model checkpoints"/></a>
 </p>
 
 <p align="center"><b>Manuscript under review</b><br/>
@@ -35,7 +35,7 @@ heterogeneous microstructures, then connects segmentation to quantitative
 materials characterization.
 
 <p align="center">
-  <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="assets/readme/research-scale.svg?v=20261208-fonts" width="100%" alt="Preprint research scale: approximately 10,000 instance-annotated images; over 200,000 synthetic pairs; 1,300 benchmark micrographs; quantitative measurements from 20 published studies"/></a>
+  <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/research-scale.svg" width="100%" alt="Preprint research scale: approximately 10,000 instance-annotated images; over 200,000 synthetic pairs; 1,300 benchmark micrographs; quantitative measurements from 20 published studies"/></a>
 </p>
 
 | Synthesize | Segment | Quantify |
@@ -71,7 +71,7 @@ research implementation released here.
 | **Cellpose-DINO** | Combines a DINOv3 encoder with the Cellpose-SAM prediction architecture for instance segmentation, conditioning annotations and quality evaluation. | [Code & setup](cellpose-dino/README.md) · [Weights](https://huggingface.co/homura12138/cellpose-dino-vitl1024-sem) |
 
 <p align="center">
-  <img src="assets/readme/workflow.svg?v=20261208-fonts" width="100%" alt="Real EM data → EMGen synthesis → paired images and annotations → EMSeg segmentation → evaluation and quantification, with synthetic-data feedback to EMGen"/>
+  <img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/workflow.svg" width="100%" alt="Real EM data → EMGen synthesis → paired images and annotations → EMSeg segmentation → evaluation and quantification, with synthetic-data feedback to EMGen"/>
 </p>
 
 ## Weights (HuggingFace)

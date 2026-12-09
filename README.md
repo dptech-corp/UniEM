@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/hero.svg" width="100%" alt="UniEM — a unified framework for scalable quantitative analysis of electron microscopy images"/></a>
+  <a href="https://arxiv.org/abs/2612.12645"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/hero.svg" width="100%" alt="UniEM — a unified framework for scalable quantitative analysis of electron microscopy images"/></a>
 </p>
 
 <h1 align="center">UniEM: A unified framework for scalable quantitative analysis of electron microscopy images</h1>
@@ -7,14 +7,14 @@
 Controllable synthetic supervision. Generalizable instance segmentation. Scalable microstructural analysis.</p>
 
 <p align="center">
-  <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/paper.svg" width="23%" alt="Read the paper on Research Square"/></a>
+  <a href="https://arxiv.org/abs/2612.12645"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/d29c9deef54449f8888d358be7bc9eac77b88753/assets/readme/paper.svg" width="23%" alt="Read the paper on arXiv"/></a>
   <a href="https://www.bohrium.com/apps/uni-aims"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/demo.svg" width="23%" alt="Try the Uni-AIMS online demo"/></a>
   <a href="https://huggingface.co/datasets/homura12138/uni-em-aigc-sem"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/dataset.svg" width="23%" alt="Explore the dataset and benchmark on Hugging Face"/></a>
   <a href="#weights-huggingface"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/weights.svg" width="23%" alt="Download the three model checkpoints"/></a>
 </p>
 
 <p align="center"><b>Manuscript under review</b><br/>
-Preprint available on Research Square · December 4, 2026 · <a href="https://doi.org/10.21203/rs.3.rs-11974863/v1">DOI: 10.21203/rs.3.rs-11974863/v1</a></p>
+Preprint available on arXiv · December 8, 2026 · <a href="https://arxiv.org/abs/2612.12645">arXiv:2612.12645</a></p>
 
 <p align="center">
   <a href="#overview">Overview</a> &nbsp; / &nbsp;
@@ -35,7 +35,7 @@ heterogeneous microstructures, then connects segmentation to quantitative
 materials characterization.
 
 <p align="center">
-  <a href="https://www.researchsquare.com/article/rs-11974863/v1"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/research-scale.svg" width="100%" alt="Preprint research scale: approximately 10,000 instance-annotated images; over 200,000 synthetic pairs; 1,300 benchmark micrographs; quantitative measurements from 20 published studies"/></a>
+  <a href="https://arxiv.org/abs/2612.12645"><img src="https://raw.githubusercontent.com/dptech-corp/UniEM/9a86d04929795e88a549dfefdd5c10a34c768b30/assets/readme/research-scale.svg" width="100%" alt="Preprint research scale: approximately 10,000 instance-annotated images; over 200,000 synthetic pairs; 1,300 benchmark micrographs; quantitative measurements from 20 published studies"/></a>
 </p>
 
 | Synthesize | Segment | Quantify |
@@ -274,15 +274,15 @@ from its own directory using its documented environment.
 
 ## Paper
 
-**[UniEM: A unified framework for scalable quantitative analysis of electron microscopy images](https://www.researchsquare.com/article/rs-11974863/v1)**
+**[UniEM: A unified framework for scalable quantitative analysis of electron microscopy images](https://arxiv.org/abs/2612.12645)**
 
-Nan Wang, Yiming Li, Siyuan Zhang, Jiatian Chen, Huihan Wang, Chuanxun Fu,
+Yiming Li, Nan Wang, Siyuan Zhang, Jiatian Chen, Huihan Wang, Chuanxun Fu,
 Zhiyi Xia, Guolin Ke and Yanhui Hong.
 
-Research Square, version 1, December 4, 2026.<br/>
+arXiv:2612.12645 [cs.CV], version 1, December 8, 2026.<br/>
 **Status:** Manuscript under review.<br/>
-[Read the preprint](https://www.researchsquare.com/article/rs-11974863/v1) ·
-[DOI](https://doi.org/10.21203/rs.3.rs-11974863/v1)
+[Read the preprint](https://arxiv.org/abs/2612.12645) ·
+[DOI](https://doi.org/10.48550/arXiv.2612.12645)
 
 ## Citation
 
@@ -290,14 +290,18 @@ If you use UniEM, its code or released resources in your research, please cite
 the preprint:
 
 ```bibtex
-@article{wang2026uniem,
-  title   = {UniEM: A unified framework for scalable quantitative analysis of electron microscopy images},
-  author  = {Wang, Nan and Li, Yiming and Zhang, Siyuan and Chen, Jiatian and
-             Wang, Huihan and Fu, Chuanxun and Xia, Zhiyi and Ke, Guolin and Hong, Yanhui},
-  journal = {Research Square},
-  year    = {2026},
-  doi     = {10.21203/rs.3.rs-11974863/v1},
-  url     = {https://www.researchsquare.com/article/rs-11974863/v1}
+@misc{li2026uniem,
+  title         = {{UniEM}: A unified framework for scalable quantitative
+                   analysis of electron microscopy images},
+  author        = {Li, Yiming and Wang, Nan and Zhang, Siyuan and
+                   Chen, Jiatian and Wang, Huihan and Fu, Chuanxun and
+                   Xia, Zhiyi and Ke, Guolin and Hong, Yanhui},
+  year          = {2026},
+  eprint        = {2612.12645},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  doi           = {10.48550/arXiv.2612.12645},
+  url           = {https://arxiv.org/abs/2612.12645}
 }
 ```
 
@@ -311,7 +315,7 @@ to downloaded resources.
 ---
 
 <p align="center"><b>UniEM · See structure. Scale understanding.</b><br/>
-<a href="https://www.researchsquare.com/article/rs-11974863/v1">Paper</a> ·
+<a href="https://arxiv.org/abs/2612.12645">Paper</a> ·
 <a href="https://www.bohrium.com/apps/uni-aims">Online demo</a> ·
 <a href="https://huggingface.co/datasets/homura12138/uni-em-aigc-sem">Dataset &amp; Benchmark</a> ·
 <a href="#weights-huggingface">Model weights</a> ·
